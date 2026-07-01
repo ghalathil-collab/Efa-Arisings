@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>Arising Lookup</title>
+<style>
+  :root{
+    --bg: #0B0E11;
+    --panel: #12171C;
+    --panel-2: #1A2129;
+    --line: #232C34;
+    --text: #E6EDF3;
+    --text-dim: #7C8896;
+    --amber: #FFB020;
+    --amber-dim: #A87418;
+
+    --c-ele: #F2C744;
+    --c-airframe: #5B8DEF;
+    --c-avionici: #34D1BF;
+    --c-lsca: #FF6B5E;
+    --c-prp: #FF9F45;
+  }
+
+  *{ box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body{
+    margin:0; padding:0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    height: 100%;
+  }
+
+  .mono{
+    font-family: ui-monospace, "SF Mono", "Menlo", "Consolas", monospace;
+  }
+
+  .app{
+    max-width: 640px;
+    margin: 0 auto;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    padding: env(safe-area-inset-top) 16px calc(env(safe-area-inset-bottom) + 16px);
+  }
+
+  /* ---------- HEADER ---------- */
+  header{
+    padding: 18px 4px 14px;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--line);
+  }
+  header .title{
+    font-size: 15px;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    color: var(--text);
+  }
+  header .status{
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    color: var(--text-dim);
+    display:flex;
+    align-items:center;
+    gap:6px;
+  }
+  .dot{
+    width:6px; height:6px; border-radius:50%;
+    background: #3ED07A;
+    box-shadow: 0 0 6px #3ED07A;
+    animation: pulse 2.2s ease-in-out infinite;
+  }
+  @keyframes pulse{
+    0%,100%{ opacity: 1; }
+    50%{ opacity: 0.35; }
+  }
+
+  /* ---------- CDU SCRATCHPAD (elemento firma) ---------- */
+  .scratchpad-wrap{
+    margin-top: 18px;
+    border: 1px solid var(--amber-dim);
+    border-radius: 10px;
+    background: linear-gradient(180deg, #14100A, #0F0C08);
+    padding: 12px 14px;
+    display:flex;
+    align-items:center;
+    gap: 10px;
+  }
+  .scratchpad-wrap:focus-within{
+    border-color: var(--amber);
+    box-shadow: 0 0 0 3px rgba(255,176,32,0.12);
+  }
+  .prompt-glyph{
+    color: var(--amber);
+    font-size: 17px;
+    font-weight: 700;
+  }
+  #searchInput{
+    flex: 1;
+    background: transparent;
+    border: none;
+    outline: none;
+    color: var(--amber);
+    font-size: 19px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    caret-color: var(--amber);
+  }
+  #searchInput::placeholder{
+    color: var(--amber-dim);
+    text-transform: none;
+    letter-spacing: normal;
+  }
+  #clearBtn{
+    background: none; border:none;
+    color: var(--text-dim);
+    font-size: 20px;
+    line-height:1;
+    padding: 2px 4px;
+    display:none;
+  }
+  #clearBtn.show{ display:block; }
+
+  .meta-line{
+    margin-top: 8px;
+    font-size: 11.5px;
+    color: var(--text-dim);
+    padding: 0 2px;
+    min-height: 16px;
+  }
+
+  /* ---------- CATEGORY CHIPS ---------- */
+  .chips{
+    display:flex;
+    gap:8px;
+    margin-top: 16px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+  .chips::-webkit-scrollbar{ display:none; }
+  .chip{
+    flex: 0 0 auto;
+    display:flex;
+    align-items:center;
+    gap:6px;
+    padding: 7px 12px;
+    border-radius: 20px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--text-dim);
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+  .chip .swatch{
+    width:8px; height:8px; border-radius:50%;
+  }
+  .chip.active{
+    color: var(--text);
+    border-color: currentColor;
+    background: var(--panel-2);
+  }
+
+  /* ---------- RESULTS ---------- */
+  .results{
+    margin-top: 16px;
+    flex: 1;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .exact-card{
+    border-radius: 12px;
+    padding: 16px;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-left-width: 4px;
+    margin-bottom: 14px;
+  }
+  .exact-tag{
+    font-size: 10.5px;
+    letter-spacing: 0.12em;
+    color: var(--text-dim);
+    font-weight: 700;
+    margin-bottom: 6px;
+  }
+  .exact-code{
+    font-size: 20px;
+    font-weight: 700;
+    word-break: break-all;
+    margin-bottom: 10px;
+  }
+  .badge-row{
+    display:flex; gap:6px; flex-wrap:wrap;
+  }
+  .badge{
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.03em;
+    padding: 4px 9px;
+    border-radius: 6px;
+  }
+
+  .dual-warning{
+    margin-top: 10px;
+    font-size: 12px;
+    color: var(--amber);
+    line-height: 1.4;
+  }
+
+  .suggest-label{
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    color: var(--text-dim);
+    font-weight: 700;
+    margin: 4px 2px 8px;
+  }
+
+  .row{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    padding: 11px 10px;
+    border-radius: 8px;
+    border-bottom: 1px solid var(--line);
+  }
+  .row:active{ background: var(--panel); }
+  .row .stripe{
+    width:4px; align-self:stretch;
+    border-radius: 2px;
+    flex: 0 0 auto;
+  }
+  .row .code{
+    flex:1;
+    font-size: 14.5px;
+    word-break: break-all;
+  }
+  .row .cats{
+    display:flex; gap:4px; flex-wrap: wrap; justify-content:flex-end;
+  }
+  .mini-badge{
+    font-size: 10px;
+    font-weight: 700;
+    padding: 3px 6px;
+    border-radius: 5px;
+    white-space:nowrap;
+  }
+
+  .empty-state{
+    text-align:center;
+    padding: 60px 20px 20px;
+    color: var(--text-dim);
+  }
+  .empty-state .big{
+    font-size: 34px;
+    margin-bottom: 10px;
+  }
+  .empty-state .h{
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+    margin-bottom: 4px;
+  }
+  .empty-state .s{
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+
+  .toast{
+    position: fixed;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%) translateY(20px);
+    background: #1E262E;
+    border: 1px solid var(--line);
+    color: var(--text);
+    padding: 10px 16px;
+    border-radius: 20px;
+    font-size: 13px;
+    opacity: 0;
+    pointer-events: none;
+    transition: all 0.25s ease;
+  }
+  .toast.show{
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    .dot{ animation: none; }
+    .toast{ transition: none; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <header>
+    <div class="title">ARISING LOOKUP</div>
+    <div class="status"><span class="dot"></span>OFFLINE READY</div>
+  </header>
+
+  <div class="scratchpad-wrap">
+    <span class="prompt-glyph mono">›</span>
+    <input id="searchInput" class="mono" type="text" placeholder="DIGITA UN CODICE ARISING…" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false">
+    <button id="clearBtn" aria-label="Cancella">✕</button>
+  </div>
+  <div class="meta-line" id="metaLine"></div>
+
+  <div class="chips" id="chips"></div>
+
+  <div class="results" id="results"></div>
+
+</div>
+
+<div class="toast" id="toast">Codice copiato</div>
+
+<script>
+const DATA = [{"code": "AC", "categories": ["AVIONICI"]}, {"code": "ACBTC1_CONT_OPEN_ZN_27", "categories": ["ELE"]}, {"code": "ACGEN1_ZONE_00_DIFF_CU", "categories": ["ELE"]}, {"code": "ACGEN1_ZONE_00_OILLEV", "categories": ["ELE"]}, {"code": "ACGEN1_ZONE_00_OVRFRQ", "categories": ["ELE"]}, {"code": "ACGEN1_ZONE_00_PBIT1", "categories": ["ELE"]}, {"code": "ACGEN1_ZONE_00_UNFRQ", "categories": ["ELE"]}, {"code": "ACGEN1_ZONE_00_UNVOLT", "categories": ["ELE"]}, {"code": "ACGEN2_ZONE_00_DIFF_CU", "categories": ["ELE"]}, {"code": "ACGEN2_ZONE_00_OILLEV", "categories": ["ELE"]}, {"code": "ACGEN2_ZONE_00_OILTEMP", "categories": ["ELE"]}, {"code": "ACGEN2_ZONE_00_OVRFRQ", "categories": ["ELE"]}, {"code": "ACGEN2_ZONE_00_PBIT1", "categories": ["ELE"]}, {"code": "ACGEN2_ZONE_00_UNFRQ", "categories": ["ELE"]}, {"code": "ACGEN2_ZONE_00_UNVOLT", "categories": ["ELE"]}, {"code": "ACS", "categories": ["AVIONICI"]}, {"code": "AC_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "AC_SW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "AIR_DRIVE_SWITCH_1", "categories": ["ELE"]}, {"code": "AIR_DRIVE_SWITCH_2", "categories": ["ELE"]}, {"code": "AMPLIF_LOW_NOISE_PORT", "categories": ["AVIONICI"]}, {"code": "AMPLIF_LOW_NOISE_STBD", "categories": ["AVIONICI"]}, {"code": "AMPL_L_N_PORT_HW_CONFI", "categories": ["AVIONICI"]}, {"code": "AMPL_L_N_STBD_HW_CONFI", "categories": ["AVIONICI"]}, {"code": "AMRAAM_LH_AFT_FSLG", "categories": ["AVIONICI"]}, {"code": "AMRAAM_LH_FWD_FSLG", "categories": ["AVIONICI"]}, {"code": "AMRAAM_LH_OUTBD", "categories": ["AVIONICI"]}, {"code": "AMRAAM_RH_AFT_FSLG", "categories": ["AVIONICI"]}, {"code": "AMRAAM_RH_FWD_FSLG", "categories": ["AVIONICI"]}, {"code": "AMRAAM_RH_OUTBD", "categories": ["AVIONICI"]}, {"code": "ANTENNA ARRAY PORT FWD", "categories": ["AVIONICI"]}, {"code": "ANTENNA_ARRAY_PORT_AFT", "categories": ["AVIONICI"]}, {"code": "ANTENNA_ARRAY_PORT_FWD", "categories": ["AVIONICI"]}, {"code": "ANT_PORT_AFT_HW_CONFIG", "categories": ["AVIONICI"]}, {"code": "ANT_PORT_FWD_HW_CONFIG", "categories": ["AVIONICI"]}, {"code": "ANT_STBD_FWD_HW_CONFIG", "categories": ["AVIONICI"]}, {"code": "ANT_STBD_FWD_SW_CONFIG", "categories": ["AVIONICI"]}, {"code": "APUCU_HW_CONFIG_ERROR", "categories": ["PRP"]}, {"code": "APUCU_INTERNAL_FAILURE", "categories": ["PRP"]}, {"code": "APUGEN_ZONE_00", "categories": ["ELE"]}, {"code": "APU_AIR_IN_DOOR_ACTUAT", "categories": ["PRP"]}, {"code": "APU_ANTI_SURGE_VALVE", "categories": ["PRP"]}, {"code": "APU_BATT_STARTER_CONT", "categories": ["PRP"]}, {"code": "APU_BAY_FIRE", "categories": ["PRP"]}, {"code": "APU_EGT_SENSOR_1_FAIL", "categories": ["PRP"]}, {"code": "APU_EGT_SENSOR_2_FAIL", "categories": ["PRP"]}, {"code": "APU_ELEC_STARTER_MOTOR", "categories": ["PRP"]}, {"code": "APU_EXHAUST_GAS_OVRTMP", "categories": ["PRP"]}, {"code": "APU_EXT_STARTER_CONT", "categories": ["PRP"]}, {"code": "APU_FLOW_SENSOR_FAIL", "categories": ["PRP"]}, {"code": "APU_FUEL_CONTROL_UNIT", "categories": ["PRP"]}, {"code": "APU_FUEL_FLTR_CLOGGED", "categories": ["PRP"]}, {"code": "APU_FUEL_LOW_PRESSURE", "categories": ["PRP"]}, {"code": "APU_FUEL_PRESS_SENSOR", "categories": ["PRP"]}, {"code": "APU_FUEL_SHUT_OFF_VLV", "categories": ["PRP"]}, {"code": "APU_HOURMETER_FAIL", "categories": ["PRP"]}, {"code": "APU_IGNITION_SYS_FAIL", "categories": ["PRP"]}, {"code": "APU_INLET_TEMP_SENSOR", "categories": ["PRP"]}, {"code": "APU_LAST_SHTD_FAIL", "categories": ["PRP"]}, {"code": "APU_LAST_SHTD_MAX_STAR", "categories": ["PRP"]}, {"code": "APU_LAST_SHTD_NO_ACL_I", "categories": ["PRP"]}, {"code": "APU_LAST_SHTD_NO_PWR_I", "categories": ["PRP"]}, {"code": "APU_LAST_SHTD_SURGE_IN", "categories": ["PRP"]}, {"code": "APU_NO_1_SPEED_SENSOR", "categories": ["PRP"]}, {"code": "APU_NO_2_SPEED_SENSOR", "categories": ["PRP"]}, {"code": "APU_NO_FLAME", "categories": ["PRP"]}, {"code": "APU_OIL_CONTAMINATION", "categories": ["PRP"]}, {"code": "APU_OIL_FILTER_CLOGGED", "categories": ["PRP"]}, {"code": "APU_OIL_FILTER_SWITCH", "categories": ["PRP"]}, {"code": "APU_OIL_LOW_LEVEL", "categories": ["PRP"]}, {"code": "APU_OIL_LOW_PRESSURE", "categories": ["PRP"]}, {"code": "APU_OIL_PRESS_SENSOR", "categories": ["PRP"]}, {"code": "APU_OIL_TEMP_SENSOR", "categories": ["PRP"]}, {"code": "APU_OVERSPEED", "categories": ["PRP"]}, {"code": "APU_POWER_SECTION_FAIL", "categories": ["PRP"]}, {"code": "APU_REMOTE_DATA_MODULE", "categories": ["PRP"]}, {"code": "APU_START_COUNTER_FAIL", "categories": ["PRP"]}, {"code": "APU_START_MOTOR_OVRTMP", "categories": ["PRP"]}, {"code": "APU_START_MOT_OT_SENSR", "categories": ["PRP"]}, {"code": "APU_START_SEQUENCE_FAI", "categories": ["PRP"]}, {"code": "APU_UNDERSPEED", "categories": ["PRP"]}, {"code": "AUX-AHK-DWN-WRN", "categories": ["AIRFRAME"]}, {"code": "AUX-PAR-CNTRL-PWR-FAIL", "categories": ["AIRFRAME"]}, {"code": "AUX-PAR-DOOR-OC-FAIL", "categories": ["AIRFRAME"]}, {"code": "AUX-PAR-LOCK-RESP-FAIL", "categories": ["AIRFRAME"]}, {"code": "AUX_AHK_DOWN_WARNING", "categories": ["AIRFRAME"]}, {"code": "AUX_AHK_RESPONSE_FAIL", "categories": ["AIRFRAME"]}, {"code": "AUX_AHK_SW_A_FAIL", "categories": ["AIRFRAME"]}, {"code": "AUX_AHK_SW_B_FAIL", "categories": ["AIRFRAME"]}, {"code": "AUX_PAR_CNTRL_PWR_FAIL", "categories": ["ELE"]}, {"code": "AUX_PAR_DOOR_OC_FAIL", "categories": ["AIRFRAME"]}, {"code": "AUX_PAR_LOCK_OC_FAIL", "categories": ["AIRFRAME"]}, {"code": "AUX_PAR_LOCK_RESP_FAIL", "categories": ["AIRFRAME"]}, {"code": "BATT_CONT_CLSD_ZN_27", "categories": ["ELE"]}, {"code": "BATT_CONT_OPEN_ZN_27", "categories": ["ELE"]}, {"code": "BATT_ZONE_27", "categories": ["ELE"]}, {"code": "BATT_ZONE_27_OVRTEMP", "categories": ["ELE"]}, {"code": "BC DETECTED FSU_B", "categories": ["AVIONICI"]}, {"code": "BC DETECTED GPWS", "categories": ["AVIONICI"]}, {"code": "BC DETECTED L-CENTRE", "categories": ["AVIONICI"]}, {"code": "BC DETECTED L-INBD", "categories": ["AVIONICI"]}, {"code": "BC DETECTED L-TIP", "categories": ["AVIONICI"]}, {"code": "BC DETECTED LH_INBD_ STATION_UNIT", "categories": ["AVIONICI"]}, {"code": "BC DETECTED LH_TIP_STATION_UNIT", "categories": ["AVIONICI"]}, {"code": "BC DETECTED NSCAC_PRIMARY", "categories": ["AVIONICI"]}, {"code": "BC DETECTED NSCAC_SECONDARY", "categories": ["AVIONICI"]}, {"code": "BC DETECTED R-TIP", "categories": ["AVIONICI"]}, {"code": "BC DETECTED RH_CTR_STATION_UNIT", "categories": ["AVIONICI"]}, {"code": "BC DETECTED RH_OUTBD_STATION_UNIT", "categories": ["AVIONICI"]}, {"code": "BC DETECTED RH_TIP_STATION_UNIT", "categories": ["AVIONICI"]}, {"code": "BC DETECTED SCAC_PRIMARY", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_AC", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_CAMU", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_CIU1", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_CIU2", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_CIU_1", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_CIU_2", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_CMHDD", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_CSG1", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_CSG2", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_CSG_1", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_CSG_2", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_DAC", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_DWP", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_FCC", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_FCC_1", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_FCC_2", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_FLIR", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_GPS", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_GPWS", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_HEAPU", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_HUD", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_HUD_REAR", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_IFF_INT", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_IFF_XPDR", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_IPU", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_LC", "categories": ["ELE"]}, {"code": "BC_DETECTED_LEFT_CHAFF_DISPENSER", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_LEFT_FLARE_DISPENSER", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_LGS", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_LINS", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_LMHDD", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_L_1_FCC", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_L_2_FCC", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_MAP", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_MDLR", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_MIDS_LVT", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_MIDS_MIU", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_MMR", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_NC", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_NSCAC_1", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_NSCAC_2", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_RADALT", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_RADAR", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_RADIO_1", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_RADIO_2", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_REAR_CIU1", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_REAR_CIU2", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_REAR_CIU_1", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_REAR_CIU_2", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_REAR_CMHDD", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_REAR_DWP", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_REAR_HEAPU", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_REAR_LC", "categories": ["ELE"]}, {"code": "BC_DETECTED_REAR_LGS", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_REAR_LMHDD", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_REAR_RGS", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_REAR_RMHDD", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_RGS", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_RICU_F", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_RICU_R", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_RIGHT_CHAFF_DISPENSER", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_RIGHT_FLARE_DISPENSER", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_RMHDD", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_RX", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_SC", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_SCAC_1", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_SCAC_2", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_TACAN", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_TAU", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_TPA", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_VVR", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_V_UHF_RADIO_1", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_V_UHF_RADIO_2", "categories": ["AVIONICI"]}, {"code": "BC_DETECTED_WGU", "categories": ["AVIONICI"]}, {"code": "BC_DET_CF_STORE", "categories": ["AVIONICI"]}, {"code": "BC_DET_DAC", "categories": ["AVIONICI"]}, {"code": "BC_DET_DU_PRIMARY", "categories": ["AVIONICI"]}, {"code": "BC_DET_DU_SECONDARY", "categories": ["AVIONICI"]}, {"code": "BC_DET_ESM_ECM_PROC", "categories": ["AVIONICI"]}, {"code": "BC_DET_FSU_A", "categories": ["AVIONICI"]}, {"code": "BC_DET_FSU_B", "categories": ["AVIONICI"]}, {"code": "BC_DET_LH_CTR_S_UNIT", "categories": ["AVIONICI"]}, {"code": "BC_DET_LH_INBD_STORE", "categories": ["AVIONICI"]}, {"code": "BC_DET_LH_INBD_S_UNIT", "categories": ["AVIONICI"]}, {"code": "BC_DET_LH_OUTBD_MFRL", "categories": ["AVIONICI"]}, {"code": "BC_DET_LH_OUTBD_S_UNIT", "categories": ["AVIONICI"]}, {"code": "BC_DET_LH_TIP_STORE", "categories": ["AVIONICI"]}, {"code": "BC_DET_LH_TIP_S_UNIT", "categories": ["AVIONICI"]}, {"code": "BC_DET_L_CHAFF_DISPENS", "categories": ["AVIONICI"]}, {"code": "BC_DET_L_FLARE_DISPENS", "categories": ["AVIONICI"]}, {"code": "BC_DET_L_OUTB_STORE_AA", "categories": ["AVIONICI"]}, {"code": "BC_DET_MW_PROCESSOR", "categories": ["AVIONICI"]}, {"code": "BC_DET_NSCAC_PRIMARY", "categories": ["AVIONICI"]}, {"code": "BC_DET_NSCAC_SECONDARY", "categories": ["AVIONICI"]}, {"code": "BC_DET_RH_INBD_S_UNIT", "categories": ["AVIONICI"]}, {"code": "BC_DET_RH_OUTBD_MFRL", "categories": ["AVIONICI"]}, {"code": "BC_DET_RH_OUTBD_S_UNIT", "categories": ["AVIONICI"]}, {"code": "BC_DET_RH_TIP_ASRAAM", "categories": ["AVIONICI"]}, {"code": "BC_DET_RH_TIP_STORE", "categories": ["AVIONICI"]}, {"code": "BC_DET_RH_TIP_S_UNIT", "categories": ["AVIONICI"]}, {"code": "BC_DET_R_CHAFF_DISPENS", "categories": ["AVIONICI"]}, {"code": "BC_DET_R_FLARE_DISPENS", "categories": ["AVIONICI"]}, {"code": "BC_DET_SCAC_PRIMARY", "categories": ["AVIONICI"]}, {"code": "BC_DET_SCAC_SECONDARY", "categories": ["AVIONICI"]}, {"code": "BRK_PDL1_FRONT_R_FAIL", "categories": ["AIRFRAME"]}, {"code": "BRK_PRESS_XDCR1_L_FAIL", "categories": ["AIRFRAME"]}, {"code": "BRK_PRESS_XDCR2_L_FAIL", "categories": ["AIRFRAME"]}, {"code": "BRK_PRESS_XDCR2_R_FAIL", "categories": ["AIRFRAME"]}, {"code": "BRK_SERVO_VLV1_L_FAIL", "categories": ["AIRFRAME"]}, {"code": "BRK_SERVO_VLV1_R_FAIL", "categories": ["AIRFRAME"]}, {"code": "BRK_SERVO_VLV2_L_FAIL", "categories": ["AIRFRAME"]}, {"code": "BRK_SERVO_VLV2_R_FAIL", "categories": ["AIRFRAME"]}, {"code": "BRK_SHT_OFF_VLV1_FAIL", "categories": ["AIRFRAME"]}, {"code": "BRK_SHT_OFF_VLV2_FAIL", "categories": ["AIRFRAME"]}, {"code": "BRK_SPD_XDUCER1_L_FAIL", "categories": ["ELE"]}, {"code": "BRK_SPD_XDUCER1_R_FAIL", "categories": ["ELE"]}, {"code": "BRK_SPD_XDUCER2_L_FAIL", "categories": ["ELE"]}, {"code": "BRK_SPD_XDUCER2_R_FAIL", "categories": ["ELE"]}, {"code": "BRK_SYS1_FAIL", "categories": ["AIRFRAME"]}, {"code": "BRK_SYS1_PARK_BRK_FAIL", "categories": ["AIRFRAME"]}, {"code": "BRK_SYS2_FAIL", "categories": ["AIRFRAME"]}, {"code": "BSD", "categories": ["AVIONICI"]}, {"code": "BSD_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "BSD_IPU_DDL", "categories": ["AVIONICI"]}, {"code": "BSD_SW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "BST_PMP1_6B_10QB", "categories": ["PRP"]}, {"code": "BST_PMP1_PRES_4B_4QB", "categories": ["PRP"]}, {"code": "BST_PMP2_4B_6QB", "categories": ["PRP"]}, {"code": "BST_PMP2_6B_13QB", "categories": ["PRP"]}, {"code": "BST_PMP2_6B_19QB", "categories": ["PRP"]}, {"code": "BST_PMP2_PRES_4B_7QB", "categories": ["PRP"]}, {"code": "BST_PMP2_PRES_6B_14QB", "categories": ["PRP"]}, {"code": "BST_PMP2_PRES_6B_20QB", "categories": ["PRP"]}, {"code": "B_ANTI_G_SYS", "categories": ["AIRFRAME"]}, {"code": "B_AOB_ANEROID", "categories": ["AIRFRAME"]}, {"code": "B_AOB_FLO_SENS", "categories": ["AIRFRAME"]}, {"code": "B_AOB_LEAKAGE", "categories": ["AIRFRAME"]}, {"code": "B_AOB_PRESS_SENS", "categories": ["AIRFRAME"]}, {"code": "B_AOB_RED_WRN", "categories": ["AIRFRAME"]}, {"code": "B_AOB_REPLENISH", "categories": ["AIRFRAME"]}, {"code": "B_AOB_UNCMD_SELC", "categories": ["AIRFRAME"]}, {"code": "B_BRTH_GAS_SYS", "categories": ["AIRFRAME"]}, {"code": "B_BRTH_PRESS_SENS", "categories": ["AIRFRAME"]}, {"code": "CAMU", "categories": ["AVIONICI"]}, {"code": "CAMU_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "CAMU_SW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "CANOPY_NOT_LOCKED", "categories": ["ELE"]}, {"code": "CANOPY_OPEN_CONTROL", "categories": ["ELE"]}, {"code": "CANOPY_SHUT_CONTROL", "categories": ["ELE"]}, {"code": "CIU_1", "categories": ["AVIONICI"]}, {"code": "CIU_1_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "CIU_1_SW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "CIU_2", "categories": ["AVIONICI"]}, {"code": "CIU_2_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "CIU_2_SW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "CMHDD", "categories": ["AVIONICI"]}, {"code": "CMHDD_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "CSG_1", "categories": ["AVIONICI"]}, {"code": "CSG_1_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "CSG_1_SW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "CSG_2", "categories": ["AVIONICI"]}, {"code": "CSG_2_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "CSG_2_SW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "CSMU", "categories": ["AVIONICI"]}, {"code": "CSMU_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "CSMU_IPU_DDL", "categories": ["AVIONICI"]}, {"code": "CSMU_SW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "CTR_FSLG_STATION", "categories": ["AVIONICI"]}, {"code": "DAC", "categories": ["AVIONICI"]}, {"code": "DAC_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "DAC_SW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "DCBTC2_CONT_OPEN_ZN_27", "categories": ["ELE"]}, {"code": "DCGEN3_ZONE_00", "categories": ["ELE"]}, {"code": "DCGEN4_ZONE_00", "categories": ["ELE"]}, {"code": "DME_P", "categories": ["AVIONICI"]}, {"code": "DME_P_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "DOWNCONVERTER_PORT", "categories": ["AVIONICI"]}, {"code": "DOWNCONVERTER_STBD", "categories": ["AVIONICI"]}, {"code": "DOWNCONV_PORT_HW_CONFI", "categories": ["AVIONICI"]}, {"code": "DOWNCONV_STBD_HW_CONFI", "categories": ["AVIONICI"]}, {"code": "DU_PRIMARY", "categories": ["AVIONICI"]}, {"code": "DU_SECONDARY", "categories": ["AVIONICI"]}, {"code": "DWP", "categories": ["AVIONICI"]}, {"code": "DWP_SW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "ECS-AFCV-FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS-ASM-FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS-AV-SOV-FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS-BLEED-AIR-LEAK-WRN", "categories": ["AIRFRAME"]}, {"code": "ECS-CF-SOV-FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS-CPCV-FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS-ECS-SOV-FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS-ERAV-FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS-FILT-DP-SENSOR-FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS-FILT-TEMP-SENSOR-FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS-ICOOL-ESOV-FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS-LEAK-DET-FAIL-CU-ID", "categories": ["AIRFRAME"]}, {"code": "ECS-LEAK-DET-FAIL-SENSOR-ID", "categories": ["AIRFRAME"]}, {"code": "ECS-LEBSOV-FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS-LIQ-HIGH-LEVEL-WRN", "categories": ["AIRFRAME"]}, {"code": "ECS-LIQ-LOW-LEVEL-WRN", "categories": ["AIRFRAME"]}, {"code": "ECS-LIQ-PUMP-FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS-LOW-PRESS-WRN", "categories": ["AIRFRAME"]}, {"code": "ECS-LSP-SWITCH-FAIL-IND", "categories": ["AIRFRAME"]}, {"code": "ECS-PCOOL-BYPASS-FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS-PCOOL-ESOV-FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS-T1-SENSOR-FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS-T1A-SENSOR-FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS-T2-SENSOR-FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS-VPRSOV-SOV-FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS-VPRSOV-VPRV-FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_AFCV_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_AFCV_POSN_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_ASM_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_AV_SOV_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_BLEED_AIR_LEAK", "categories": ["AIRFRAME"]}, {"code": "ECS_B_DWP_FAN_FAIL", "categories": ["ELE"]}, {"code": "ECS_B_HUD_FAN_FAIL", "categories": ["ELE"]}, {"code": "ECS_CAB_VEN_DP_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_CAB_VEN_P_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_CF_FAN_FAIL", "categories": ["ELE"]}, {"code": "ECS_CF_SOV_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_CPCV_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_ECS_SOV_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_ERAV_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_FAN_FAIL", "categories": ["ELE"]}, {"code": "ECS_FAN_ON_FC_FAIL", "categories": ["ELE"]}, {"code": "ECS_FAN_ON_SPS_FAIL", "categories": ["ELE"]}, {"code": "ECS_FAN_SOV_FAIL", "categories": ["ELE"]}, {"code": "ECS_FILTER_CLOG_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_FILT_DP_SENS_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_FILT_T_SENSOR_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_F_DWP_FAN_FAIL", "categories": ["ELE"]}, {"code": "ECS_F_HUD_FAN_FAIL", "categories": ["ELE"]}, {"code": "ECS_ICOOL_ESOV_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_LEAK_DET_CU_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_LEAK_DET_SENS_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_LEBSOV_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_LIQ_HI_LEVEL_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_LIQ_LOW_LEVEL_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_LIQ_PUMP_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_LIQ_TEMP_SENS_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_LOW_PRESS_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_LSP_SWITCH_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_MSOC_OVRPRESS_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_MSOC_PRSOV_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_OVER_PRESS_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_OVER_TEMP_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_P1_SENSOR_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_P2_SENSOR_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_PCOOL_BYPASS_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_PCOOL_ESOV_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_P_CAB_PRESS_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_REBSOV_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_T1A_SENSOR_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_T1_SENSOR_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_T2_SENSOR_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_VPRSOV_SOV_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_VPRSOV_VPRV_FAIL", "categories": ["AIRFRAME"]}, {"code": "ECS_WARN_HORN_CB_FAIL", "categories": ["AIRFRAME"]}, {"code": "EMG_IFR_SWITCH_1MQ_3MQ", "categories": ["ELE"]}, {"code": "EMU_SN_CONFIG_FAIL", "categories": ["PRP"]}, {"code": "ESM_ECM_PROCESSOR", "categories": ["AVIONICI"]}, {"code": "ESM_ECM_PROC_HW_CONFIG", "categories": ["AVIONICI"]}, {"code": "ESM_ECM_PROC_SW_CONFIG", "categories": ["AVIONICI"]}, {"code": "ETC_CTCV_FAIL_STALL", "categories": ["AIRFRAME"]}, {"code": "ETC_FAIL_OVERHEAT_TCV", "categories": ["AIRFRAME"]}, {"code": "ETC_FAIL_WRN_LOW_PRESS", "categories": ["AIRFRAME"]}, {"code": "ETC_TCV_FAIL_STALL", "categories": ["AIRFRAME"]}, {"code": "FCC3_IPU_DDL", "categories": ["AVIONICI"]}, {"code": "FCC4_IPU_DDL", "categories": ["AVIONICI"]}, {"code": "FLIR", "categories": ["AVIONICI"]}, {"code": "FLIR_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "FLIR_SW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "FRC_BIT_HW_FAULT", "categories": ["AVIONICI"]}, {"code": "FRC_BIT_SW_FAULT", "categories": ["AVIONICI"]}, {"code": "FRC_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "FRC_SW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "FSU_A", "categories": ["AVIONICI"]}, {"code": "FSU_A HW CONFIG ERROR", "categories": ["AVIONICI"]}, {"code": "FSU_B", "categories": ["AVIONICI"]}, {"code": "FSU_B HW CONFIG ERROR", "categories": ["AVIONICI"]}, {"code": "FUG_BUILD_FAULT", "categories": ["PRP"]}, {"code": "FUG_UNUSED_61", "categories": ["PRP"]}, {"code": "FWD_DET_UNIT_HW_CONFIG", "categories": ["AVIONICI"]}, {"code": "F_AGS_PRESS_SENS", "categories": ["AIRFRAME"]}, {"code": "F_ANTI_G_SYS", "categories": ["AIRFRAME"]}, {"code": "F_AOB_ANEROID", "categories": ["AIRFRAME"]}, {"code": "F_AOB_FLO_SENS", "categories": ["AIRFRAME"]}, {"code": "F_AOB_LEAKAGE", "categories": ["AIRFRAME"]}, {"code": "F_AOB_PRESS_SENS", "categories": ["AIRFRAME"]}, {"code": "F_AOB_RED_WRN", "categories": ["AIRFRAME"]}, {"code": "F_AOB_REPLENISH", "categories": ["AIRFRAME"]}, {"code": "F_AOB_TEMP_SENS", "categories": ["AIRFRAME"]}, {"code": "F_AOB_UNCMD_SELC", "categories": ["AIRFRAME"]}, {"code": "F_BRTH_GAS_SYS", "categories": ["AIRFRAME"]}, {"code": "F_BRTH_PRESS_SENS", "categories": ["AIRFRAME"]}, {"code": "GENERATOR_TECHNIQUES", "categories": ["AVIONICI"]}, {"code": "GEN_TECHNIQUES_HW_CONF", "categories": ["AVIONICI"]}, {"code": "GEN_TECHNIQUES_SW_CONF", "categories": ["AVIONICI"]}, {"code": "GNDP_ZONE_EXT", "categories": ["ELE"]}, {"code": "GPS", "categories": ["AVIONICI"]}, {"code": "GPS_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "GPWS", "categories": ["AVIONICI"]}, {"code": "GPWS_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "GPWS_SW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "GUN_SYSTEM", "categories": ["AVIONICI"]}, {"code": "H/W CONFIG ERROR ANTENNA ARRAY PORT FWD", "categories": ["AVIONICI"]}, {"code": "H/W CONFIG ERROR DOWNCONVERTOR PORT", "categories": ["AVIONICI"]}, {"code": "H/W CONFIG ERROR DOWNCONVERTOR STBD", "categories": ["AVIONICI"]}, {"code": "H/W CONFIG ERROR LEFT REAR DETECTOR UNIT", "categories": ["AVIONICI"]}, {"code": "H/W CONFIG ERROR RICU-F", "categories": ["AVIONICI"]}, {"code": "H/W CONFIG ERROR RICU-R", "categories": ["AVIONICI"]}, {"code": "H/W CONFIG ERROR RIGHT REAR DETECTOR UNIT", "categories": ["AVIONICI"]}, {"code": "HEAFIU", "categories": ["AVIONICI"]}, {"code": "HEAIFU_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "HEAIFU_SW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "HEAPU", "categories": ["AVIONICI"]}, {"code": "HEAPU_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "HEAPU_SW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "HUD", "categories": ["AVIONICI"]}, {"code": "HUD_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "HUD_REAR", "categories": ["AVIONICI"]}, {"code": "HUD_REAR_HW_CONFIG_ERR", "categories": ["AVIONICI"]}, {"code": "HUD_REAR_SW_CONFIG_ERR", "categories": ["AVIONICI"]}, {"code": "HUD_SW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "HW_CONFIG_ERROR_CMHDD", "categories": ["AVIONICI"]}, {"code": "HW_CONFIG_ERROR_GPS", "categories": ["AVIONICI"]}, {"code": "HW_CONFIG_ERROR_HUD", "categories": ["AVIONICI"]}, {"code": "HW_CONFIG_ERROR_HUD_REAR", "categories": ["AVIONICI"]}, {"code": "HW_CONFIG_ERROR_LGS", "categories": ["AVIONICI"]}, {"code": "HW_CONFIG_ERROR_LINS", "categories": ["AVIONICI"]}, {"code": "HW_CONFIG_ERROR_LMHDD", "categories": ["AVIONICI"]}, {"code": "HW_CONFIG_ERROR_L_1_IMU", "categories": ["AVIONICI"]}, {"code": "HW_CONFIG_ERROR_L_2_IMU", "categories": ["AVIONICI"]}, {"code": "HW_CONFIG_ERROR_L_3_IMU", "categories": ["AVIONICI"]}, {"code": "HW_CONFIG_ERROR_L_4_IMU", "categories": ["AVIONICI"]}, {"code": "HW_CONFIG_ERROR_MAP", "categories": ["AVIONICI"]}, {"code": "HW_CONFIG_ERROR_REAR_CMHDD", "categories": ["AVIONICI"]}, {"code": "HW_CONFIG_ERROR_REAR_LGS", "categories": ["AVIONICI"]}, {"code": "HW_CONFIG_ERROR_REAR_LMHDD", "categories": ["AVIONICI"]}, {"code": "HW_CONFIG_ERROR_REAR_RMHDD", "categories": ["AVIONICI"]}, {"code": "HW_CONFIG_ERROR_RICU_F", "categories": ["AVIONICI"]}, {"code": "HW_CONFIG_ERROR_RICU_R", "categories": ["AVIONICI"]}, {"code": "HW_CONFIG_ERROR_RMHDD", "categories": ["AVIONICI"]}, {"code": "HYD-1-ACC-OVRREPLN-WRN", "categories": ["AIRFRAME"]}, {"code": "HYD-1-AIR-CONT-EXCDNC-WRN", "categories": ["AIRFRAME"]}, {"code": "HYD-1-DISCRETE-IF-FAIL", "categories": ["AIRFRAME"]}, {"code": "HYD-1-FLUID-TEMP-SEN-FAIL", "categories": ["AIRFRAME"]}, {"code": "HYD-1-LP-FLTR-FAIL", "categories": ["AIRFRAME"]}, {"code": "HYD-1-LP-FLTR-SENS-FAIL", "categories": ["AIRFRAME"]}, {"code": "HYD-1-PMP-SUPR-REL-FAIL", "categories": ["AIRFRAME"]}, {"code": "HYD-1-PRESS-CAT-FAIL", "categories": ["AIRFRAME"]}, {"code": "HYD-1-RESV-LL-WRN", "categories": ["AIRFRAME"]}, {"code": "HYD-1-RESV-OVREPLN-WRN", "categories": ["AIRFRAME"]}, {"code": "HYD-1-RESV-REPLN-WRN", "categories": ["AIRFRAME"]}, {"code": "HYD-2-ACC-OVREPLN-WRN", "categories": ["AIRFRAME"]}, {"code": "HYD-2-ACC-PRESS-SENS-FAIL", "categories": ["AIRFRAME"]}, {"code": "HYD-2-ACC-TEMP-SENS-FAIL", "categories": ["AIRFRAME"]}, {"code": "HYD-2-AIR-CONT-EXCDNC-WRN", "categories": ["AIRFRAME"]}, {"code": "HYD-2-DISCRETE-IF-FAIL", "categories": ["AIRFRAME"]}, {"code": "HYD-2-FCS-PRESS-SENS-FAIL", "categories": ["AIRFRAME"]}, {"code": "HYD-2-FLUID-TEMP-SEN-FAIL", "categories": ["AIRFRAME"]}, {"code": "HYD-2-GUH-REL-FAIL", "categories": ["AIRFRAME"]}, {"code": "HYD-2-HP-FLTR-SENS-FAIL", "categories": ["AIRFRAME"]}, {"code": "HYD-2-LP-FLTR-FAIL", "categories": ["AIRFRAME"]}, {"code": "HYD-2-LP-FLTR-SENS-FAIL", "categories": ["AIRFRAME"]}, {"code": "HYD-2-PMP-CDR-SENS-FAIL", "categories": ["AIRFRAME"]}, {"code": "HYD-2-PMP-SUPR-REL-FAIL", "categories": ["AIRFRAME"]}, {"code": "HYD-2-PRESS-CAT-FAIL", "categories": ["AIRFRAME"]}, {"code": "HYD-2-RESV-LEV-SENS-FAIL", "categories": ["AIRFRAME"]}, {"code": "HYD-2-RESV-LL-WRN", "categories": ["AIRFRAME"]}, {"code": "HYD-2-RESV-OVREPLN-WRN", "categories": ["AIRFRAME"]}, {"code": "HYD-2-RESV-REPLN-WRN", "categories": ["AIRFRAME"]}, {"code": "HYD-2-UTL-PRESS-SENS-FAIL", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-1-ACC-NOM-PRESS-IND ABOVE MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-1-ACC-NOM-PRESS-IND APPROACHING MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-1-ACC-NOM-PRESS-IND APPROACHING MIN LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-1-ACC-NOM-PRESS-IND AT MIN LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-1-AIR-CONT-IND ABOVE MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-1-AIR-CONT-IND APPROACHING MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-1-AIR-CONT-IND APPROACHING MIN LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-1-AIR-CONT-IND AT MIN LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-1-FLUID-TEMP-IND ABOVE MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-1-FLUID-TEMP-IND APPROACHING MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-1-FLUID-TEMP-IND APPROACHING MIN LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-1-FLUID-TEMP-IND AT MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-1-FLUID-TEMP-IND BELOW MIN LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-1-HP-FLTR-DP-IND ABOVE MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-1-HP-FLTR-DP-IND APPROACHING MIN LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-1-HP-FLTR-DP-IND AT MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-1-HP-FLTR-DP-IND AT MIN LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-1-LP-FLTR-DP-IND ABOVE MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-1-LP-FLTR-DP-IND APPROACHING MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-1-LP-FLTR-DP-IND APPROACHING MIN LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-1-LP-FLTR-DP-IND AT MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-1-LP-FLTR-DP-IND AT MIN LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-1-PMP-CDR-IND ABOVE MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-1-PMP-CDR-IND APPROACHING MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-1-PMP-CDR-IND APPROACHING MIN LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-1-PMP-CDR-IND AT MIN LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-1-RESV-NOM-LEV-IND ABOVE MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-1-RESV-NOM-LEV-IND APPROACHING MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-1-RESV-NOM-LEV-IND APPROACHING MIN LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-1-RESV-NOM-LEV-IND AT MIN LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-1-RESV-REPLN-IND ABOVE MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-1-RESV-REPLN-IND AT MIN LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-2-ACC-NOM-PRESS-IND ABOVE MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-2-ACC-NOM-PRESS-IND APPROACHING MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-2-ACC-NOM-PRESS-IND APPROACHING MIN LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-2-ACC-NOM-PRESS-IND AT MIN LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-2-AIR-CONT-IND ABOVE MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-2-AIR-CONT-IND APPROACHING MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-2-AIR-CONT-IND APPROACHING MIN LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-2-AIR-CONT-IND AT MIN LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-2-FLUID-TEMP-IND ABOVE MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-2-FLUID-TEMP-IND APPROACHING MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-2-FLUID-TEMP-IND APPROACHING MIN LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-2-FLUID-TEMP-IND AT MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-2-FLUID-TEMP-IND BELOW MIN LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-2-HP-FLTR-DP-IND ABOVE MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-2-HP-FLTR-DP-IND APPROACHING MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-2-HP-FLTR-DP-IND APPROACHING MIN LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-2-HP-FLTR-DP-IND AT MIN LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-2-LP-FLTR-DP-IND ABOVE MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-2-LP-FLTR-DP-IND APPROACHING MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-2-LP-FLTR-DP-IND APPROACHING MIN LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-2-LP-FLTR-DP-IND AT MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-2-LP-FLTR-DP-IND AT MIN LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-2-PMP-CDR-IND ABOVE MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-2-PMP-CDR-IND APPROACHING MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-2-PMP-CDR-IND APPROACHING MIN LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-2-PMP-CDR-IND AT MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-2-PMP-CDR-IND AT MIN LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-2-RESV-NOM-LEV-IND ABOVE MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-2-RESV-NOM-LEV-IND APPROACHING MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-2-RESV-NOM-LEV-IND APPROACHING MIN LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-2-RESV-NOM-LEV-IND AT MIN LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-2-RESV-REPLN-IND ABOVE MAX LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYDRL DATA:  HYD-2-RESV-REPLN-IND AT MIN LIMIT", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1-LDG-EMGY_SYS", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1_ACCU_EXC_P", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1_ACCU_LOW_P", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1_ACCU_SENSE_P", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1_ACCU_SENSE_T", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1_AIR_CONT", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1_CASE_DRAIN", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1_CDR_SENSE", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1_CFW_SENSE", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1_CFW_WARNING", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1_DEPRESS", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1_DIFF_PRESS_H", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1_DIFF_PRESS_L", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1_DISCRETE_IF", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1_FCSP_SENSE", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1_FCS_P_LOSS", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1_FLTR_SENSE_H", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1_FLTR_SENSE_L", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1_GUH_WARNING", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1_LDG_EMGY_SYS", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1_LOW_PRESS", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1_OVER_TEMP", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1_PMP_SUPPRESS", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1_PUMP_DPRS", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1_RESV_EXC_V", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1_RESV_EXC_V LSPS", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1_RESV_LOW", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1_RESV_LOW_V", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1_RESV_LOW_V LSPS", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1_RESV_SENSE", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1_TEMP_SENSE", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1_UTLP_SENSE", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1_UTL_ISOL", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1_UTL_P_LOSS", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_1_UTL_SIGNAL", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_2_ACCU_EXC_P", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_2_ACCU_LOW_P", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_2_ACCU_LOW_P RSPS", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_2_ACCU_SENSE_P", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_2_ACCU_SENSE_T", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_2_AIR_CONT", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_2_CASE_DRAIN", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_2_CDR_SENSE", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_2_CFW_SENSE", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_2_CFW_WARNING", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_2_DEPRESS", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_2_DIFF_PRESS_H", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_2_DIFF_PRESS_L", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_2_DISCRETE_IF", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_2_FCSP_SENSE", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_2_FLTR_SENSE_H", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_2_FLTR_SENSE_L", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_2_GUH_WARNING", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_2_LDG_EMGY_SYS", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_2_PMP_SUPPRESS", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_2_PUMP_DPRS", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_2_RESV_EXC_V", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_2_RESV_EXC_V RSPS", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_2_RESV_LOW", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_2_RESV_LOW_V", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_2_RESV_LOW_V RSPS", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_2_RESV_SENSE", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_2_TEMP_SENSE", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_2_UTLP_SENSE", "categories": ["AIRFRAME"]}, {"code": "HYD_SYS_2_UTL_P_LOSS", "categories": ["AIRFRAME"]}, {"code": "H_W_CONFIG_ERROR_DAC", "categories": ["AVIONICI"]}, {"code": "H_W_CONFIG_ERROR_ESM_ECM_PROCESSOR", "categories": ["AVIONICI"]}, {"code": "H_W_CONFIG_ERROR_LEFT_CHAFF_DISPENSER", "categories": ["AVIONICI"]}, {"code": "H_W_CONFIG_ERROR_LEFT_FLARE_DISPENSER", "categories": ["AVIONICI"]}, {"code": "H_W_CONFIG_ERROR_LW_PROCESSOR", "categories": ["AVIONICI"]}, {"code": "H_W_CONFIG_ERROR_MW_PROCESSOR", "categories": ["AVIONICI"]}, {"code": "H_W_CONFIG_ERROR_RIGHT_CHAFF_DISPENSER", "categories": ["AVIONICI"]}, {"code": "H_W_CONFIG_ERROR_RIGHT_FLARE_DISPENSER", "categories": ["AVIONICI"]}, {"code": "H_X_P_DIFF_SENS_7HA", "categories": ["AIRFRAME"]}, {"code": "H_X_P_IN_SENS", "categories": ["AIRFRAME"]}, {"code": "IFF_INT", "categories": ["AVIONICI"]}, {"code": "IFF_INT_HW_CONFIG_ERRO", "categories": ["AVIONICI"]}, {"code": "IFF_INT_SW_CONFIG_ERRO", "categories": ["AVIONICI"]}, {"code": "IFF_XPDR", "categories": ["AVIONICI"]}, {"code": "IFF_XPDR_HW_CONFIG_ERR", "categories": ["AVIONICI"]}, {"code": "IFF_XPDR_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "IFF_XPDR_SW_CONFIG_ERR", "categories": ["AVIONICI"]}, {"code": "IFR_PROBE_CONTROL", "categories": ["AIRFRAME"]}, {"code": "IFR_PROBE_DOOR_FAIL", "categories": ["AIRFRAME"]}, {"code": "IFR_PROBE_FAILURE", "categories": ["AIRFRAME"]}, {"code": "IFR_PROBE_LOCK_FAIL", "categories": ["AIRFRAME"]}, {"code": "IFR_SWITCH_CPT_1MQ", "categories": ["ELE"]}, {"code": "INCOMPLETE_DECU_IBIT", "categories": ["PRP"]}, {"code": "IPU", "categories": ["AVIONICI"]}, {"code": "IPU-SHM", "categories": ["AVIONICI"]}, {"code": "IPU_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "IRIS_T_LH_OUTBD", "categories": ["AVIONICI"]}, {"code": "IRIS_T_LH_TIP", "categories": ["AVIONICI"]}, {"code": "IRIS_T_RH_TIP", "categories": ["AVIONICI"]}, {"code": "K_CELL_FWD_FUS_31QX", "categories": ["PRP"]}, {"code": "LC", "categories": ["ELE"]}, {"code": "LC_HW_CONFIG_ERROR", "categories": ["ELE"]}, {"code": "LC_SW_CONFIG_ERROR", "categories": ["ELE"]}, {"code": "LDG_AG_DOWN_SOL_FAIL", "categories": ["AIRFRAME"]}, {"code": "LDG_AG_UP_FAIL", "categories": ["AIRFRAME"]}, {"code": "LDG_AG_UP_SOL_FAIL", "categories": ["AIRFRAME"]}, {"code": "LDG_COMPUTER_FAIL", "categories": ["AVIONICI"]}, {"code": "LDG_EMER_SELC_FAIL", "categories": ["AIRFRAME"]}, {"code": "LDG_EMER_SELC_REAR_FAI", "categories": ["AIRFRAME"]}, {"code": "LDG_LMD_CLS_FWD_FAIL", "categories": ["AIRFRAME"]}, {"code": "LDG_LMD_CLS_REAR_FAIL", "categories": ["AVIONICI"]}, {"code": "LDG_LMG_1_WOW_FAIL", "categories": ["AVIONICI"]}, {"code": "LDG_LMG_1_WOW_REL_FAIL", "categories": ["AVIONICI"]}, {"code": "LDG_LMG_2_WOW_FAIL", "categories": ["AVIONICI"]}, {"code": "LDG_LMG_2_WOW_REL_FAIL", "categories": ["AVIONICI"]}, {"code": "LDG_LMG_DOWN_FAIL", "categories": ["AIRFRAME"]}, {"code": "LDG_LMG_UP_FAIL", "categories": ["AIRFRAME"]}, {"code": "LDG_MD_CLS_SOL_FAIL", "categories": ["AIRFRAME"]}, {"code": "LDG_ND_CLS_FAIL", "categories": ["AIRFRAME"]}, {"code": "LDG_ND_CLS_FWD_FAIL", "categories": ["AIRFRAME"]}, {"code": "LDG_ND_CLS_FWD_S_FAIL", "categories": ["AIRFRAME"]}, {"code": "LDG_ND_CLS_REAR_FAIL", "categories": ["AVIONICI"]}, {"code": "LDG_ND_CLS_SOL_FAIL", "categories": ["AIRFRAME"]}, {"code": "LDG_ND_OPN_FAIL", "categories": ["AIRFRAME"]}, {"code": "LDG_NG_1_DOWNL_FAIL", "categories": ["AVIONICI"]}, {"code": "LDG_NG_1_WOW_FAIL", "categories": ["AVIONICI"]}, {"code": "LDG_NG_UP_FAIL", "categories": ["AVIONICI"]}, {"code": "LDG_NML_UC_SELC_FAIL", "categories": ["ELE"]}, {"code": "LDG_RMD_CLS_FWD_FAIL", "categories": ["AVIONICI"]}, {"code": "LDG_RMD_CLS_REAR_FAIL", "categories": ["AVIONICI"]}, {"code": "LDG_RMG_1_WOW_FAIL", "categories": ["AVIONICI"]}, {"code": "LDG_RMG_2_DOWNL_FAIL", "categories": ["AIRFRAME"]}, {"code": "LDG_RMG_2_WOW_FAIL", "categories": ["AVIONICI"]}, {"code": "LDG_RMG_DOWN_FAIL", "categories": ["AIRFRAME"]}, {"code": "LDG_RMG_UPL_S_FAIL", "categories": ["AIRFRAME"]}, {"code": "LDG_RMG_UP_FAIL", "categories": ["AIRFRAME"]}, {"code": "LDP_CF", "categories": ["AVIONICI"]}, {"code": "LEFT_CHAFF_DISPENSER", "categories": ["AVIONICI"]}, {"code": "LEFT_EMU_IPU_DDL", "categories": ["AVIONICI"]}, {"code": "LEFT_FLARE_DISPENSER", "categories": ["AVIONICI"]}, {"code": "LE_AB_INOP_UNDEM_DSELC", "categories": ["PRP"]}, {"code": "LE_DECU_CONF_DAT_UNAVL", "categories": ["PRP"]}, {"code": "LE_DECU_HW_CONFIG_ERR", "categories": ["PRP"]}, {"code": "LE_DECU_SN_CONFIG_ERR", "categories": ["PRP"]}, {"code": "LE_DECU_SW_CONFIG_ERR", "categories": ["PRP"]}, {"code": "LE_DEG_CTRL_NL", "categories": ["PRP"]}, {"code": "LE_DEG_CTRL_NOZZLE", "categories": ["PRP"]}, {"code": "LE_DEG_CTRL_NOZ_VGV", "categories": ["PRP"]}, {"code": "LE_DEG_CTRL_T3", "categories": ["PRP"]}, {"code": "LE_DEG_CTRL_TBT", "categories": ["PRP"]}, {"code": "LE_DEG_CTRL_VGV", "categories": ["PRP"]}, {"code": "LE_EMU_REPRG_DAT_RFAIL", "categories": ["PRP"]}, {"code": "LE_EMU_SN_CONFIG_ERR", "categories": ["PRP"]}, {"code": "LE_FAIL_LGHT_1_LANE", "categories": ["PRP"]}, {"code": "LE_FAIL_TO_LIGHT", "categories": ["PRP"]}, {"code": "LE_FLAMEOUT", "categories": ["PRP"]}, {"code": "LE_HIGH_OIL_DEBRIS", "categories": ["PRP"]}, {"code": "LE_INCOMPL_DECU_IBIT", "categories": ["PRP"]}, {"code": "LE_INCORR_RESPONSE", "categories": ["PRP"]}, {"code": "LE_LOW_OIL_PRESS", "categories": ["PRP"]}, {"code": "LE_MAJOR_THRUST_LOSS", "categories": ["PRP"]}, {"code": "LE_MAJOR_VIBRATION", "categories": ["PRP"]}, {"code": "LE_NO_EFFECT_MAINT_REQ", "categories": ["PRP"]}, {"code": "LE_RSTRD_RPM_MAX", "categories": ["PRP"]}, {"code": "LFC_BIT_HW_FAULT", "categories": ["AVIONICI"]}, {"code": "LFC_BIT_SW_FAULT", "categories": ["AVIONICI"]}, {"code": "LFE_B_LCS_PUMP_FAIL", "categories": ["AIRFRAME", "LSCA"]}, {"code": "LFE_B_LCS_RESV_LOW_FAI", "categories": ["AIRFRAME", "LSCA"]}, {"code": "LFE_B_LCS_RESV_LOW_FAIL", "categories": ["AIRFRAME"]}, {"code": "LFE_B_LCS_SHTDWN_LCGU", "categories": ["AIRFRAME"]}, {"code": "LFE_B_LCS_SHUTDOWN_UCS", "categories": ["AIRFRAME"]}, {"code": "LFE_B_LCS_SWITCH_OFF_F", "categories": ["AIRFRAME", "LSCA"]}, {"code": "LFE_B_LCS_SWITCH_OFF_FAIL", "categories": ["AIRFRAME"]}, {"code": "LFE_F_LCS_FLUID_TEMP_F", "categories": ["AIRFRAME"]}, {"code": "LFE_F_LCS_LCG_TEMP_FAIL", "categories": ["AIRFRAME"]}, {"code": "LFE_F_LCS_PUMP_FAIL", "categories": ["AIRFRAME", "LSCA"]}, {"code": "LFE_F_LCS_RESV_LOW_FAI", "categories": ["AIRFRAME", "LSCA"]}, {"code": "LFE_F_LCS_RESV_LOW_FAIL", "categories": ["AIRFRAME"]}, {"code": "LFE_F_LCS_RESV_TEMP_FA", "categories": ["AIRFRAME"]}, {"code": "LFE_F_LCS_SELC_TEMP_FA", "categories": ["AIRFRAME"]}, {"code": "LFE_F_LCS_SHTDWN_LGCU", "categories": ["AIRFRAME"]}, {"code": "LFE_F_LCS_SHUTDOWN_UCS", "categories": ["AIRFRAME"]}, {"code": "LFE_F_LCS_SWITCH_OFF_F", "categories": ["AIRFRAME", "LSCA"]}, {"code": "LFE_F_LCS_SWITCH_OFF_FAIL", "categories": ["AIRFRAME"]}, {"code": "LFE_LOW_OXY_CONC_MDP", "categories": ["AIRFRAME"]}, {"code": "LFE_NBC_F_VSP_FAIL_IND", "categories": ["AIRFRAME"]}, {"code": "LFE_NBC_SW_FAIL_IND", "categories": ["AIRFRAME"]}, {"code": "LFE_POM_FAIL MSOGS_POM", "categories": ["AIRFRAME"]}, {"code": "LFE_ZOM_FAIL MSOGS_ZOM", "categories": ["AIRFRAME"]}, {"code": "LGCU_HW_CONFIG_ERROR", "categories": ["ELE"]}, {"code": "LGCU_SW_CONFIG_ERROR", "categories": ["ELE"]}, {"code": "LGC_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "LGS", "categories": ["AVIONICI"]}, {"code": "LGS_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "LH_AFT_FSLG_STATION", "categories": ["AVIONICI"]}, {"code": "LH_CTR_STATION", "categories": ["AVIONICI"]}, {"code": "LH_CTR_STATION_UNIT", "categories": ["AVIONICI"]}, {"code": "LH_CTR_S_UNIT_HW_CONFI", "categories": ["AVIONICI"]}, {"code": "LH_CTR_S_UNIT_SW_CONFI", "categories": ["AVIONICI"]}, {"code": "LH_FWD_FSLG_AMRAAM", "categories": ["AVIONICI"]}, {"code": "LH_FWD_FSLG_STATION", "categories": ["AVIONICI"]}, {"code": "LH_INBD_ STATION_UNIT", "categories": ["AVIONICI"]}, {"code": "LH_INBD_STATION", "categories": ["AVIONICI"]}, {"code": "LH_INBD_S_UNIT_HW_CONF", "categories": ["AVIONICI"]}, {"code": "LH_INBD_S_UNIT_SW_CONF", "categories": ["AVIONICI"]}, {"code": "LH_OUTBD_AMRAAM", "categories": ["AVIONICI"]}, {"code": "LH_OUTBD_LH_SUBST_MFRL", "categories": ["AVIONICI"]}, {"code": "LH_OUTBD_MFRL", "categories": ["AVIONICI"]}, {"code": "LH_OUTBD_MFRL_HW_CONFI", "categories": ["AVIONICI"]}, {"code": "LH_OUTBD_MFRL_SW_CONFI", "categories": ["AVIONICI"]}, {"code": "LH_OUTBD_STATION", "categories": ["AVIONICI"]}, {"code": "LH_OUTBD_STATION_UNIT", "categories": ["AVIONICI"]}, {"code": "LH_OUTBD_SUBSTATION_LH", "categories": ["AVIONICI"]}, {"code": "LH_OUTBD_S_UNIT_HW_CON", "categories": ["AVIONICI"]}, {"code": "LH_OUTBD_S_UNIT_SW_CON", "categories": ["AVIONICI"]}, {"code": "LH_TIP_ASRAAM", "categories": ["AVIONICI"]}, {"code": "LH_TIP_STATION", "categories": ["AVIONICI"]}, {"code": "LH_TIP_STATION_UNIT", "categories": ["AVIONICI"]}, {"code": "LH_TIP_STATION_UNIT HW CONFIG ERROR", "categories": ["AVIONICI"]}, {"code": "LH_TIP_S_UNIT_HW_CONFI", "categories": ["AVIONICI"]}, {"code": "LINS", "categories": ["AVIONICI"]}, {"code": "LINS_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "LMHDD", "categories": ["AVIONICI"]}, {"code": "LMHDD_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "LSPS_BIT_HW_FAULT", "categories": ["AVIONICI"]}, {"code": "LSPS_BIT_SW_FAULT", "categories": ["AVIONICI"]}, {"code": "LW_PROCESSOR", "categories": ["AVIONICI"]}, {"code": "LW_PROCESSOR_HW_CONFIG", "categories": ["AVIONICI"]}, {"code": "LW_PROCESSOR_SW_CONFIG", "categories": ["AVIONICI"]}, {"code": "L_1_ADT", "categories": ["AVIONICI"]}, {"code": "L_1_ADT_HW_CONFIG", "categories": ["AVIONICI"]}, {"code": "L_1_ADT_SW_CONFIG", "categories": ["AVIONICI"]}, {"code": "L_1_FCC", "categories": ["AVIONICI"]}, {"code": "L_1_IMU", "categories": ["AVIONICI"]}, {"code": "L_1_IMU_HW_CONFIG", "categories": ["AVIONICI"]}, {"code": "L_1_IMU_SW_CONFIG", "categories": ["AVIONICI"]}, {"code": "L_1_L_DECU", "categories": ["PRP"]}, {"code": "L_1_REAR_SSICA_HW_CONF", "categories": ["AVIONICI"]}, {"code": "L_1_REAR_SSICA_SW_CONF", "categories": ["AVIONICI"]}, {"code": "L_1_SSICA", "categories": ["AVIONICI"]}, {"code": "L_1_SSICA_HW_CONFIG", "categories": ["AVIONICI"]}, {"code": "L_1_SSICA_SW_CONFIG", "categories": ["AVIONICI"]}, {"code": "L_2_ADT", "categories": ["AVIONICI"]}, {"code": "L_2_ADT_HW_CONFIG", "categories": ["AVIONICI"]}, {"code": "L_2_ADT_SW_CONFIG", "categories": ["AVIONICI"]}, {"code": "L_2_FCC", "categories": ["AVIONICI"]}, {"code": "L_2_IMU", "categories": ["AVIONICI"]}, {"code": "L_2_IMU_HW_CONFIG", "categories": ["AVIONICI"]}, {"code": "L_2_IMU_SW_CONFIG", "categories": ["AVIONICI"]}, {"code": "L_2_REAR_SSICA", "categories": ["AVIONICI"]}, {"code": "L_2_REAR_SSICA_HW_CONF", "categories": ["AVIONICI"]}, {"code": "L_2_REAR_SSICA_SW_CONF", "categories": ["AVIONICI"]}, {"code": "L_2_R_DECU", "categories": ["PRP"]}, {"code": "L_2_SSICA", "categories": ["AVIONICI"]}, {"code": "L_2_SSICA_HW_CONFIG", "categories": ["AVIONICI"]}, {"code": "L_2_SSICA_SW_CONFIG", "categories": ["AVIONICI"]}, {"code": "L_3_ADT", "categories": ["AVIONICI"]}, {"code": "L_3_ADT_HW_CONFIG", "categories": ["AVIONICI"]}, {"code": "L_3_ADT_SW_CONFIG", "categories": ["AVIONICI"]}, {"code": "L_3_FCC", "categories": ["AVIONICI"]}, {"code": "L_3_FCC_HW_CONFIG", "categories": ["AVIONICI"]}, {"code": "L_3_FCC_SW_CONFIG", "categories": ["AVIONICI"]}, {"code": "L_3_IMU", "categories": ["AVIONICI"]}, {"code": "L_3_IMU_HW_CONFIG", "categories": ["AVIONICI"]}, {"code": "L_3_IMU_SW_CONFIG", "categories": ["AVIONICI"]}, {"code": "L_3_REAR_SSICA", "categories": ["AVIONICI"]}, {"code": "L_3_REAR_SSICA_HW_CONF", "categories": ["AVIONICI"]}, {"code": "L_3_REAR_SSICA_SW_CONF", "categories": ["AVIONICI"]}, {"code": "L_3_SSICA", "categories": ["AVIONICI"]}, {"code": "L_3_SSICA_HW_CONFIG", "categories": ["AVIONICI"]}, {"code": "L_3_SSICA_SW_CONFIG", "categories": ["AVIONICI"]}, {"code": "L_4_ADT", "categories": ["AVIONICI"]}, {"code": "L_4_ADT_HW_CONFIG", "categories": ["AVIONICI"]}, {"code": "L_4_ADT_SW_CONFIG", "categories": ["AVIONICI"]}, {"code": "L_4_FCC", "categories": ["AVIONICI"]}, {"code": "L_4_FCC_SW_CONFIG", "categories": ["AVIONICI"]}, {"code": "L_4_IMU", "categories": ["AVIONICI"]}, {"code": "L_4_IMU_HW_CONFIG", "categories": ["AVIONICI"]}, {"code": "L_4_IMU_SW_CONFIG", "categories": ["AVIONICI"]}, {"code": "L_4_REAR_SSICA", "categories": ["AVIONICI"]}, {"code": "L_4_SSICA", "categories": ["AVIONICI"]}, {"code": "L_4_SSICA_HW_CONFIG", "categories": ["AVIONICI"]}, {"code": "L_4_SSICA_SW_CONFIG", "categories": ["AVIONICI"]}, {"code": "L_AIR_DRIVE_PUSHBUTTON", "categories": ["ELE"]}, {"code": "L_ATM_FW_ND_FAIL", "categories": ["PRP"]}, {"code": "L_ATSM_CTRL_VLV_ELEC", "categories": ["PRP"]}, {"code": "L_ATSM_CTRL_VLV_MECH", "categories": ["PRP"]}, {"code": "L_BOOST_PUMP_SW1_1QB", "categories": ["PRP"]}, {"code": "L_BOOST_PUMP_SW2_1QB", "categories": ["PRP"]}, {"code": "L_CHAFF_DISP", "categories": ["AVIONICI"]}, {"code": "L_CHAFF_DISP_HW_CONFIG", "categories": ["AVIONICI"]}, {"code": "L_CHAFF_DISP_SW_CONFIG", "categories": ["AVIONICI"]}, {"code": "L_FLARE_DISP", "categories": ["AVIONICI"]}, {"code": "L_FLARE_DISP_HW_CONFIG", "categories": ["AVIONICI"]}, {"code": "L_FLARE_DISP_SW_CONFIG", "categories": ["AVIONICI"]}, {"code": "L_GB_ABNORMAL_OIL_CONS", "categories": ["PRP"]}, {"code": "L_GB_DOG_CLUTCH_BETWEE", "categories": ["PRP"]}, {"code": "L_GB_DOG_CLUTCH_CLOSE", "categories": ["PRP"]}, {"code": "L_GB_DOG_CLUTCH_OPEN", "categories": ["PRP"]}, {"code": "L_GB_DOG_CLUTCH_SWITCH", "categories": ["PRP"]}, {"code": "L_GB_ECD_FAIL", "categories": ["PRP"]}, {"code": "L_GB_LIFE_EXPIRED", "categories": ["PRP"]}, {"code": "L_GB_OILLEV_SENS_ELEC", "categories": ["PRP"]}, {"code": "L_GB_OILLEV_SENS_MECH", "categories": ["PRP"]}, {"code": "L_GB_OIL_CONTAMINATION", "categories": ["PRP"]}, {"code": "L_GB_OIL_FLTR_CLOGGED", "categories": ["PRP"]}, {"code": "L_GB_OIL_FLTR_SWITCH", "categories": ["PRP"]}, {"code": "L_GB_OIL_LOW_LEVEL", "categories": ["PRP"]}, {"code": "L_GB_OIL_LOW_PRESSURE", "categories": ["PRP"]}, {"code": "L_GB_OIL_PRESS_SENSOR", "categories": ["PRP"]}, {"code": "L_GB_OIL_TNK_TEMP_SENS", "categories": ["PRP"]}, {"code": "L_GB_OVERACCELERATION", "categories": ["PRP"]}, {"code": "L_LOW_PRES_COCK_2QE", "categories": ["PRP"]}, {"code": "L_LPCOCK_SW_1QE", "categories": ["PRP"]}, {"code": "L_REAR_DETECTOR_UNIT", "categories": ["AVIONICI"]}, {"code": "L_REAR_DET_UNIT_SW_CON", "categories": ["AVIONICI"]}, {"code": "L_S1_OVRTMP_WRN", "categories": ["PRP"]}, {"code": "L_S1_SENS_FAIL", "categories": ["PRP"]}, {"code": "L_S4_OVRTMP_WRN", "categories": ["PRP"]}, {"code": "L_S4_SENS_FAIL", "categories": ["PRP"]}, {"code": "L_UDWG_EXT_RFV_QV13", "categories": ["PRP"]}, {"code": "L_UDWG_EXT_SOV_17QF", "categories": ["PRP"]}, {"code": "MAP", "categories": ["AVIONICI"]}, {"code": "MAP_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "MAP_SW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "MDLR", "categories": ["AVIONICI"]}, {"code": "MDLR_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "MDLR_SW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "MDP", "categories": ["AVIONICI"]}, {"code": "MDP HW CONFIG ERROR", "categories": ["AVIONICI"]}, {"code": "MDP SW CONFIG ERROR", "categories": ["AVIONICI"]}, {"code": "MDP_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "MDP_SW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "MIDS LVT HW CONFIG ERROR", "categories": ["AVIONICI"]}, {"code": "MIDS LVT SW CONFIG ERROR", "categories": ["AVIONICI"]}, {"code": "MIDS MIU HW CONFIG ERROR", "categories": ["AVIONICI"]}, {"code": "MIDS MIU SW CONFIG ERROR", "categories": ["AVIONICI"]}, {"code": "MIDS_LVT", "categories": ["AVIONICI"]}, {"code": "MIDS_LVT_HW_CONFIG_ERR", "categories": ["AVIONICI"]}, {"code": "MIDS_LVT_SW_CONFIG_ERR", "categories": ["AVIONICI"]}, {"code": "MIDS_MIU", "categories": ["AVIONICI"]}, {"code": "MIDS_MIU_HW_CONFIG_ERR", "categories": ["AVIONICI"]}, {"code": "MIDS_MIU_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "MIDS_MIU_SW_CONFIG_ERR", "categories": ["AVIONICI"]}, {"code": "MIDS_MIU_SW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "MMR", "categories": ["AVIONICI"]}, {"code": "MMR HW CONFIG ERROR", "categories": ["AVIONICI"]}, {"code": "MMR_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "MMR_SW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "MONOPULSE", "categories": ["AVIONICI"]}, {"code": "MONOPULSE_HW_CONFIG_ER", "categories": ["AVIONICI"]}, {"code": "MONOPULSE_SW_CONFIG_ER", "categories": ["AVIONICI"]}, {"code": "MSC-FIRE-APU-DET-CBIT-IND", "categories": ["ELE"]}, {"code": "MSC-FIRE-APU-FAIL", "categories": ["ELE"]}, {"code": "MSC-FIRE-APU-WRN", "categories": ["ELE"]}, {"code": "MSC_FIRE_APU_DET_CBIT", "categories": ["ELE"]}, {"code": "MSC_FIRE_APU_DET_INTG", "categories": ["ELE"]}, {"code": "MSC_FIRE_APU_FAIL", "categories": ["ELE"]}, {"code": "MSC_FIRE_APU_WRN", "categories": ["ELE"]}, {"code": "MSC_FIRE_L_DET_1_CBIT", "categories": ["ELE"]}, {"code": "MSC_FIRE_L_DET_1_INTG", "categories": ["ELE"]}, {"code": "MSC_FIRE_L_DET_2_CBIT", "categories": ["ELE"]}, {"code": "MSC_FIRE_L_DET_3_CBIT", "categories": ["ELE"]}, {"code": "MSC_FIRE_L_ENG_PAR_FAI", "categories": ["ELE"]}, {"code": "MSC_FIRE_L_ENG_TOT_FAI", "categories": ["ELE"]}, {"code": "MSC_FIRE_L_ENG_TOT_FAIL", "categories": ["ELE"]}, {"code": "MSC_FIRE_L_ENG_WRN", "categories": ["ELE"]}, {"code": "MSC_FIRE_R_DET_1_CBIT", "categories": ["ELE"]}, {"code": "MSC_FIRE_R_DET_2_CBIT", "categories": ["ELE"]}, {"code": "MSC_FIRE_R_DET_3_CBIT", "categories": ["ELE"]}, {"code": "MSC_FIRE_R_ENG_PAR_FAI", "categories": ["ELE"]}, {"code": "MSC_FIRE_R_ENG_TOT_FAI", "categories": ["ELE"]}, {"code": "MSC_FIRE_R_ENG_TOT_FAIL", "categories": ["ELE"]}, {"code": "MSC_FIRE_R_ENG_WRN", "categories": ["ELE"]}, {"code": "MSC_ICE_DET_FAIL_WRN", "categories": ["ELE"]}, {"code": "MSC_PROBE_L_ELEMENT_ST", "categories": ["ELE"]}, {"code": "MSC_PROBE_L_HEAT_STAT", "categories": ["PRP"]}, {"code": "MSC_WHC_CONTROL_UNIT_F", "categories": ["ELE"]}, {"code": "MSC_WHC_WINDSCREEN_FAI", "categories": ["ELE"]}, {"code": "MSOC_IBIT", "categories": ["AIRFRAME"]}, {"code": "MSOC_LOW_OXY_CONC", "categories": ["AIRFRAME"]}, {"code": "MSOGS_OXY_INCOMP", "categories": ["AIRFRAME"]}, {"code": "MSOGS_POM", "categories": ["AIRFRAME"]}, {"code": "MSOGS_ZOM", "categories": ["AIRFRAME"]}, {"code": "MW_PROCESSOR", "categories": ["AVIONICI"]}, {"code": "MW_PROCESSOR_HW_CONFIG", "categories": ["AVIONICI"]}, {"code": "MW_PROCESSOR_SW_CONFIG", "categories": ["AVIONICI"]}, {"code": "MW_TRANSMITTER", "categories": ["AVIONICI"]}, {"code": "MW_TRANSMITTER_HW_CONF", "categories": ["AVIONICI"]}, {"code": "NC", "categories": ["AVIONICI"]}, {"code": "NC_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "NC_SW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "NRV_FAIL", "categories": ["PRP"]}, {"code": "NSCAC_2_HW_CONFIG_ERRO", "categories": ["AVIONICI"]}, {"code": "NSCAC_2_SW_CONFIG_ERRO", "categories": ["AVIONICI"]}, {"code": "NSCAC_PRIMARY", "categories": ["AVIONICI"]}, {"code": "NSCAC_PRIMARY HW CONFIG ERROR", "categories": ["AVIONICI"]}, {"code": "NSCAC_PRIMARY SW CONFIG ERROR", "categories": ["AVIONICI"]}, {"code": "NSCAC_PRIMARY_HW_CONFI", "categories": ["AVIONICI"]}, {"code": "NSCAC_PRIMARY_SW_CONFI", "categories": ["AVIONICI"]}, {"code": "NSCAC_SECONDARY", "categories": ["AVIONICI"]}, {"code": "NSCAC_SECONDARY HW CONFIG ERROR", "categories": ["AVIONICI"]}, {"code": "NSCAC_SECONDARY SW CONFIG ERROR", "categories": ["AVIONICI"]}, {"code": "NSCAC_SECONDARY_HW_CON", "categories": ["AVIONICI"]}, {"code": "NSCAC_SECONDARY_SW_CON", "categories": ["AVIONICI"]}, {"code": "OPS_CB_104_TRIPPED", "categories": ["ELE"]}, {"code": "OPS_CB_105_TRIPPED", "categories": ["ELE"]}, {"code": "OPS_CB_106_TRIPPED", "categories": ["ELE"]}, {"code": "OPS_CB_108_TRIPPED", "categories": ["ELE"]}, {"code": "OPS_CB_115_TRIPPED", "categories": ["ELE"]}, {"code": "OPS_CB_120_TRIPPED", "categories": ["ELE"]}, {"code": "OPS_CB_137_TRIPPED", "categories": ["ELE"]}, {"code": "OPS_CB_138_TRIPPED", "categories": ["ELE"]}, {"code": "OPS_CB_206_TRIPPED", "categories": ["ELE"]}, {"code": "OPS_CB_207_TRIPPED", "categories": ["ELE"]}, {"code": "OPS_CB_208_TRIPPED", "categories": ["ELE"]}, {"code": "OPS_CB_210_TRIPPED", "categories": ["ELE"]}, {"code": "OPS_CB_317_TRIPPED", "categories": ["ELE"]}, {"code": "OPS_CB_318_TRIPPED", "categories": ["ELE"]}, {"code": "OPS_CB_323_TRIPPED", "categories": ["ELE"]}, {"code": "OPS_CB_324_TRIPPED", "categories": ["ELE"]}, {"code": "OPS_CB_329_TRIPPED", "categories": ["ELE"]}, {"code": "OPS_CB_331_TRIPPED", "categories": ["ELE"]}, {"code": "OPS_CB_387_TRIPPED", "categories": ["ELE"]}, {"code": "OPS_CB_506_TRIPPED", "categories": ["ELE"]}, {"code": "OPS_PRI_FAIL_RT_01", "categories": ["AVIONICI"]}, {"code": "OPS_PRI_FAIL_RT_02", "categories": ["AVIONICI"]}, {"code": "OPS_PRI_FAIL_RT_03", "categories": ["AVIONICI"]}, {"code": "OPS_PRI_FAIL_RT_04", "categories": ["AVIONICI"]}, {"code": "OPS_PRI_FAIL_RT_05", "categories": ["AVIONICI"]}, {"code": "OPS_PRI_FAIL_RT_06", "categories": ["AVIONICI"]}, {"code": "OPS_PRI_FAIL_RT_13", "categories": ["AVIONICI"]}, {"code": "OPS_PRI_FAIL_RT_14", "categories": ["AVIONICI"]}, {"code": "OPS_PRI_FAIL_RT_15", "categories": ["AVIONICI"]}, {"code": "OPS_PRI_FAIL_RT_16", "categories": ["AVIONICI"]}, {"code": "OPS_PRI_FAIL_RT_17", "categories": ["AVIONICI"]}, {"code": "OPS_PRI_FAIL_RT_18", "categories": ["AVIONICI"]}, {"code": "OPS_PRI_FAIL_RT_19", "categories": ["AVIONICI"]}, {"code": "OPS_PRI_FAIL_RT_20", "categories": ["AVIONICI"]}, {"code": "OPS_PRI_FAIL_RT_21", "categories": ["AVIONICI"]}, {"code": "OPS_PRI_FAIL_RT_22", "categories": ["ELE"]}, {"code": "OPS_PRI_FAIL_RT_23", "categories": ["AVIONICI"]}, {"code": "OPS_PRI_FAIL_RT_27", "categories": ["AVIONICI"]}, {"code": "OPS_PRI_FAIL_RT_28", "categories": ["AVIONICI"]}, {"code": "OPS_PRI_FAIL_RT_29", "categories": ["AVIONICI"]}, {"code": "PAVEWAY_IV_LH_CTR", "categories": ["AVIONICI"]}, {"code": "PDS", "categories": ["AVIONICI"]}, {"code": "PDS_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "PMDS_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "POWER_SUPPLY_RF_DECOY", "categories": ["AVIONICI"]}, {"code": "PRB_AFT_COLL_6_13QX", "categories": ["PRP"]}, {"code": "PRB_AFT_FUS_5B_29QX", "categories": ["PRP"]}, {"code": "PRB_AFT_FUS_5C_54QX", "categories": ["PRP"]}, {"code": "PRB_AFT_FUS_7A_27QX", "categories": ["PRP"]}, {"code": "PRB_AFT_FUS_7B_14QX", "categories": ["PRP"]}, {"code": "PRB_AFT_FUS_7C_12QX", "categories": ["PRP"]}, {"code": "PRB_AFT_WNG_LAI1_9QX", "categories": ["PRP"]}, {"code": "PRB_AFT_WNG_LAI2_23QX", "categories": ["PRP"]}, {"code": "PRB_AFT_WNG_LAI3_63QX", "categories": ["PRP"]}, {"code": "PRB_AFT_WNG_LAI4_65QX", "categories": ["PRP"]}, {"code": "PRB_AFT_WNG_LAON_72QX", "categories": ["PRP"]}, {"code": "PRB_AFT_WNG_RAI1_8QX", "categories": ["PRP"]}, {"code": "PRB_AFT_WNG_RAI2_25QX", "categories": ["PRP"]}, {"code": "PRB_AFT_WNG_RAI3_64QX", "categories": ["PRP"]}, {"code": "PRB_AFT_WNG_RAI4_66QX", "categories": ["PRP"]}, {"code": "PRB_AFT_WNG_RAON_71QX", "categories": ["PRP"]}, {"code": "PRB_EXT_UDFU_C1A_1QU", "categories": ["PRP"]}, {"code": "PRB_EXT_UDFU_C2F_2QU", "categories": ["PRP"]}, {"code": "PRB_EXT_UDFU_C3F_3QU", "categories": ["PRP"]}, {"code": "PRB_EXT_UDWG_L1A_1QV", "categories": ["PRP"]}, {"code": "PRB_EXT_UDWG_L1F_5QV", "categories": ["PRP"]}, {"code": "PRB_EXT_UDWG_L2A_4QV", "categories": ["PRP"]}, {"code": "PRB_EXT_UDWG_L2F_2QV", "categories": ["PRP"]}, {"code": "PRB_EXT_UDWG_L3A_6QV", "categories": ["PRP"]}, {"code": "PRB_EXT_UDWG_L3F_3QV", "categories": ["PRP"]}, {"code": "PRB_EXT_UDWG_R1A_1QW", "categories": ["PRP"]}, {"code": "PRB_EXT_UDWG_R1F_5QW", "categories": ["PRP"]}, {"code": "PRB_EXT_UDWG_R2A_4QW", "categories": ["PRP"]}, {"code": "PRB_EXT_UDWG_R2F_2QW", "categories": ["PRP"]}, {"code": "PRB_EXT_UDWG_R3A_6QW", "categories": ["PRP"]}, {"code": "PRB_EXT_UDWG_R3F_3QW", "categories": ["PRP"]}, {"code": "PRB_FWD_COLL_4_30QX", "categories": ["PRP"]}, {"code": "PRB_FWD_FUS_2B_28QX", "categories": ["PRP"]}, {"code": "PRB_FWD_FUS_2C_26QX", "categories": ["PRP"]}, {"code": "PRB_FWD_FUS_3A_53QX", "categories": ["PRP"]}, {"code": "PRB_FWD_FUS_3B_15QX", "categories": ["PRP"]}, {"code": "PRB_FWD_FUS_3C_57QX", "categories": ["PRP"]}, {"code": "PRB_FWD_WNG_LFI1_22QX", "categories": ["PRP"]}, {"code": "PRB_FWD_WNG_LFI2_6QX", "categories": ["PRP"]}, {"code": "PRB_FWD_WNG_RFI1_21QX", "categories": ["PRP"]}, {"code": "PRB_FWD_WNG_RFI2_7QX", "categories": ["PRP"]}, {"code": "PRB_FWD_WNG_RFO_56QX", "categories": ["PRP"]}, {"code": "PRB_FWD_XFER_1BF_10QX", "categories": ["PRP"]}, {"code": "PRB_FWD_XFER_1BR_24QX", "categories": ["PRP"]}, {"code": "PRB_FWD_XFER_1BS_70QX", "categories": ["PRP"]}, {"code": "PRESELECTOR_PORT", "categories": ["AVIONICI"]}, {"code": "PRESELECTOR_STBD", "categories": ["AVIONICI"]}, {"code": "PRESELECT_PORT_HW_CONF", "categories": ["AVIONICI"]}, {"code": "PRESELECT_STBD_HW_CONF", "categories": ["AVIONICI"]}, {"code": "PRES_VENT_VALVE_15QF", "categories": ["PRP"]}, {"code": "PRSOV_ELEC_FAIL", "categories": ["AIRFRAME"]}, {"code": "PRSOV_REL_FAIL", "categories": ["AIRFRAME"]}, {"code": "PWRSPLY_RFDECOY_HW_CON", "categories": ["AVIONICI"]}, {"code": "PWRSPLY_RFDECOY_SW_CON", "categories": ["AVIONICI"]}, {"code": "PWR_ALERTMODE_FAULT", "categories": ["ELE"]}, {"code": "PWR_APUDP_FAULT", "categories": ["ELE"]}, {"code": "PWR_APUGCU_FAIL", "categories": ["ELE"]}, {"code": "PWR_APU_SENSE_FAULT", "categories": ["ELE"]}, {"code": "PWR_BUSBAR_FAULT", "categories": ["ELE"]}, {"code": "PWR_DCBTC3_FAIL_PBIT1", "categories": ["ELE"]}, {"code": "PWR_DCBTC3_INHIBIT", "categories": ["ELE"]}, {"code": "PWR_DCBTC3_INH_FAIL", "categories": ["ELE"]}, {"code": "PWR_DCDC_CONV_FAIL", "categories": ["ELE"]}, {"code": "PWR_DCGCU3_DORMANT_FAI", "categories": ["ELE"]}, {"code": "PWR_DCGCU4_DORMANT_FAI", "categories": ["ELE"]}, {"code": "PWR_ELEC_LEVEL2_WRN", "categories": ["ELE"]}, {"code": "PWR_EP_SENSE_FAULT", "categories": ["ELE"]}, {"code": "PWR_GC3_FAIL", "categories": ["ELE"]}, {"code": "PWR_GCU1_2_FAIL", "categories": ["ELE"]}, {"code": "PWR_GEN1_CFGIDWIRE_FAI", "categories": ["ELE"]}, {"code": "PWR_GEN1_ELEC_FAULT", "categories": ["ELE"]}, {"code": "PWR_GEN1_FAIL_PBIT2", "categories": ["ELE"]}, {"code": "PWR_GEN1_FAIL_PBIT_INH", "categories": ["ELE"]}, {"code": "PWR_GEN1_FEEDER_FAULT", "categories": ["ELE"]}, {"code": "PWR_GEN1_GCU_FAIL", "categories": ["ELE"]}, {"code": "PWR_GEN1_IDG_FAIL", "categories": ["ELE"]}, {"code": "PWR_GEN1_OILLEV_INVLD", "categories": ["ELE"]}, {"code": "PWR_GEN1_OILPRES_FAULT", "categories": ["ELE"]}, {"code": "PWR_GEN1_OP_FAULT", "categories": ["ELE"]}, {"code": "PWR_GEN1_SPS_FAULT", "categories": ["ELE"]}, {"code": "PWR_GEN1_SRD_FAULT", "categories": ["ELE"]}, {"code": "PWR_GEN1_SVDET_FAULT", "categories": ["ELE"]}, {"code": "PWR_GEN1_WOW_AIR_PBIT", "categories": ["ELE"]}, {"code": "PWR_GEN2_BTC4_CL_PBIT", "categories": ["ELE"]}, {"code": "PWR_GEN2_CFGIDWIRE_FAI", "categories": ["ELE"]}, {"code": "PWR_GEN2_ELEC_FAULT", "categories": ["ELE"]}, {"code": "PWR_GEN2_FAIL_PBIT2", "categories": ["ELE"]}, {"code": "PWR_GEN2_FAIL_PBIT_INH", "categories": ["ELE"]}, {"code": "PWR_GEN2_FEEDER_FAULT", "categories": ["ELE"]}, {"code": "PWR_GEN2_GCU_FAIL", "categories": ["ELE"]}, {"code": "PWR_GEN2_IDG_FAIL", "categories": ["ELE"]}, {"code": "PWR_GEN2_OILLEV_INVLD", "categories": ["ELE"]}, {"code": "PWR_GEN2_OILPRES_FAULT", "categories": ["ELE"]}, {"code": "PWR_GEN2_SPS_FAULT", "categories": ["ELE"]}, {"code": "PWR_GEN2_WOW_AIR_PBIT", "categories": ["ELE"]}, {"code": "PWR_GEN3_GCU_FAIL", "categories": ["ELE"]}, {"code": "PWR_GEN4_GCU_FAIL", "categories": ["ELE"]}, {"code": "PWR_GPC_FAIL", "categories": ["ELE"]}, {"code": "PWR_HNS2_SHRT_LNK_OPEN", "categories": ["ELE"]}, {"code": "PWR_HPSHUT_FAIL", "categories": ["ELE"]}, {"code": "PWR_LSR_INH_COND", "categories": ["ELE"]}, {"code": "PWR_LSR_INH_WIRE_FAIL", "categories": ["ELE"]}, {"code": "PWR_LWOW_RLY_FAIL", "categories": ["ELE"]}, {"code": "PWR_OTHER_CFG_FAIL", "categories": ["ELE"]}, {"code": "PWR_PP1_AVAILABLE_IND", "categories": ["ELE"]}, {"code": "PWR_PP1_BUS_FAULT", "categories": ["ELE"]}, {"code": "PWR_PP2_AVAILABLE_IND", "categories": ["ELE"]}, {"code": "PWR_PP2_BUS_FAULT", "categories": ["ELE"]}, {"code": "PWR_PP3_AVAILABLE_IND", "categories": ["ELE"]}, {"code": "PWR_PP4_AVAILABLE_IND", "categories": ["ELE"]}, {"code": "PWR_PP7_AVAILABLE_IND", "categories": ["ELE"]}, {"code": "PWR_RWOW_RLY_FAIL", "categories": ["ELE"]}, {"code": "PWR_XP1_AVAILABLE_IND", "categories": ["ELE"]}, {"code": "PWR_XP1_FAULT", "categories": ["ELE"]}, {"code": "PWR_XP2_AVAILABLE_IND", "categories": ["ELE"]}, {"code": "PWR_XP2_FAULT", "categories": ["ELE"]}, {"code": "PWR_XP3_AVAILABLE_IND", "categories": ["ELE"]}, {"code": "RADALT", "categories": ["AVIONICI"]}, {"code": "RADALT_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "RADAR", "categories": ["AVIONICI"]}, {"code": "RADAR_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "RADAR_SW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "REAR_CIU2", "categories": ["AVIONICI"]}, {"code": "REAR_CIU_1", "categories": ["AVIONICI"]}, {"code": "REAR_CIU_1_HW_CONFIG_E", "categories": ["AVIONICI"]}, {"code": "REAR_CIU_1_SW_CONFIG_E", "categories": ["AVIONICI"]}, {"code": "REAR_CIU_2", "categories": ["AVIONICI"]}, {"code": "REAR_CMHDD", "categories": ["AVIONICI"]}, {"code": "REAR_CMHDD_HW_CONFIG_E", "categories": ["AVIONICI"]}, {"code": "REAR_DWP", "categories": ["AVIONICI"]}, {"code": "REAR_HEAIFU", "categories": ["AVIONICI"]}, {"code": "REAR_HEAIFU_SW_CONFIG", "categories": ["AVIONICI"]}, {"code": "REAR_HEAPU", "categories": ["AVIONICI"]}, {"code": "REAR_LC", "categories": ["ELE"]}, {"code": "REAR_LGS", "categories": ["AVIONICI"]}, {"code": "REAR_LGS_HW_CONFIG_ERR", "categories": ["AVIONICI"]}, {"code": "REAR_LMHDD", "categories": ["AVIONICI"]}, {"code": "REAR_LMHDD_HW_CONFIG_E", "categories": ["AVIONICI"]}, {"code": "REAR_RGS", "categories": ["AVIONICI"]}, {"code": "REAR_RMHDD", "categories": ["AVIONICI"]}, {"code": "REAR_RMHDD_HW_CONFIG_E", "categories": ["AVIONICI"]}, {"code": "REFU_SOV_1B_12QF", "categories": ["PRP"]}, {"code": "REFU_SOV_2B_7QF", "categories": ["PRP"]}, {"code": "REFU_SOV_5B_8QF", "categories": ["PRP"]}, {"code": "REFU_SOV_LA_10QF", "categories": ["PRP"]}, {"code": "REFU_SOV_LF_21QF", "categories": ["PRP"]}, {"code": "REFU_SOV_RA_11QF", "categories": ["PRP"]}, {"code": "REFU_SOV_RF_22QF", "categories": ["PRP"]}, {"code": "REPLN_SWITCH_MDP_8TU", "categories": ["ELE"]}, {"code": "RE_AB_INOP_UNDEM_DSELC", "categories": ["PRP"]}, {"code": "RE_DECU_CONF_DAT_UNAVL", "categories": ["PRP"]}, {"code": "RE_DECU_HW_CONFIG_ERR", "categories": ["PRP"]}, {"code": "RE_DECU_SN_CONFIG_ERR", "categories": ["PRP"]}, {"code": "RE_DECU_SW_CONFIG_ERR", "categories": ["PRP"]}, {"code": "RE_DEG_CTRL_NOZZLE", "categories": ["PRP"]}, {"code": "RE_DEG_CTRL_NOZ_VGV", "categories": ["PRP"]}, {"code": "RE_DEG_CTRL_T3", "categories": ["PRP"]}, {"code": "RE_DEG_CTRL_TBT", "categories": ["PRP"]}, {"code": "RE_DEG_CTRL_VGV", "categories": ["PRP"]}, {"code": "RE_EMU_REPRG_DAT_RFAIL", "categories": ["PRP"]}, {"code": "RE_FAIL_LGHT_1_LANE", "categories": ["PRP"]}, {"code": "RE_FAIL_TO_LIGHT", "categories": ["PRP"]}, {"code": "RE_FLAMEOUT", "categories": ["PRP"]}, {"code": "RE_HIGH_OIL_DEBRIS", "categories": ["PRP"]}, {"code": "RE_INCOMPL_DECU_IBIT", "categories": ["PRP"]}, {"code": "RE_INCORR_RESPONSE", "categories": ["PRP"]}, {"code": "RE_LOW_OIL_PRESS", "categories": ["PRP"]}, {"code": "RE_MAJOR_THRUST_LOSS", "categories": ["PRP"]}, {"code": "RE_MAJOR_VIBRATION", "categories": ["PRP"]}, {"code": "RE_NO_EFFECT_MAINT_REQ", "categories": ["PRP"]}, {"code": "RE_RSTRD_RPM_MAX", "categories": ["PRP"]}, {"code": "RFC_BIT_HW_FAULT", "categories": ["AVIONICI"]}, {"code": "RFC_BIT_SW_FAULT", "categories": ["AVIONICI"]}, {"code": "RFC_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "RFC_SW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "RGCU_SW_CONFIG_ERROR", "categories": ["ELE"]}, {"code": "RGS", "categories": ["AVIONICI"]}, {"code": "RGS_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "RH_AFT_FSLG_AMRAAM", "categories": ["AVIONICI"]}, {"code": "RH_AFT_FSLG_STATION", "categories": ["AVIONICI"]}, {"code": "RH_CTR_STATION", "categories": ["AVIONICI"]}, {"code": "RH_FWD_FSLG_STATION", "categories": ["AVIONICI"]}, {"code": "RH_INBD_ STATION_UNIT", "categories": ["AVIONICI"]}, {"code": "RH_INBD_STATION", "categories": ["AVIONICI"]}, {"code": "RH_INBD_S_UNIT_HW_CONF", "categories": ["AVIONICI"]}, {"code": "RH_INBD_S_UNIT_SW_CONF", "categories": ["AVIONICI"]}, {"code": "RH_OUTBD_AMRAAM", "categories": ["AVIONICI"]}, {"code": "RH_OUTBD_ASRAAM", "categories": ["AVIONICI"]}, {"code": "RH_OUTBD_MFRL", "categories": ["AVIONICI"]}, {"code": "RH_OUTBD_MFRL_HW_CONFI", "categories": ["AVIONICI"]}, {"code": "RH_OUTBD_MFRL_SW_CONFI", "categories": ["AVIONICI"]}, {"code": "RH_OUTBD_STATION", "categories": ["AVIONICI"]}, {"code": "RH_OUTBD_STATION_UNIT", "categories": ["AVIONICI"]}, {"code": "RH_OUTBD_S_UNIT_HW_CON", "categories": ["AVIONICI"]}, {"code": "RH_OUTBD_S_UNIT_SW_CON", "categories": ["AVIONICI"]}, {"code": "RH_TIP_STATION", "categories": ["AVIONICI"]}, {"code": "RH_TIP_STATION_UNIT", "categories": ["AVIONICI"]}, {"code": "RH_TIP_STATION_UNIT HW CONFIG ERROR", "categories": ["AVIONICI"]}, {"code": "RH_TIP_S_UNIT_HW_CONFI", "categories": ["AVIONICI"]}, {"code": "RICU_F", "categories": ["AVIONICI"]}, {"code": "RICU_F_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "RICU_R", "categories": ["AVIONICI"]}, {"code": "RICU_R_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "RICU_R_SW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "RIGHT_CHAFF_DISPENSER", "categories": ["AVIONICI"]}, {"code": "RIGHT_EMU_IPU_DDL", "categories": ["AVIONICI"]}, {"code": "RIGHT_FLARE_DISPENSER", "categories": ["AVIONICI"]}, {"code": "RMHDD", "categories": ["AVIONICI"]}, {"code": "RMHDD_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "RSPS_BIT_HW_FAULT", "categories": ["AVIONICI"]}, {"code": "RSPS_BIT_SW_FAULT", "categories": ["AVIONICI"]}, {"code": "RX", "categories": ["AVIONICI"]}, {"code": "RX_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "RX_SW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "R_AIR_DRIVE_PUSHBUTTON", "categories": ["PRP"]}, {"code": "R_ATSM_CTRL_VLV_ELEC", "categories": ["PRP"]}, {"code": "R_ATSM_CTRL_VLV_MECH", "categories": ["PRP"]}, {"code": "R_BOOST_PUMP_SW1_8QB", "categories": ["PRP"]}, {"code": "R_BOOST_PUMP_SW2_8QB", "categories": ["PRP"]}, {"code": "R_CHAFF_DISP", "categories": ["AVIONICI"]}, {"code": "R_CHAFF_DISP_HW_CONFIG", "categories": ["AVIONICI"]}, {"code": "R_CHAFF_DISP_SW_CONFIG", "categories": ["AVIONICI"]}, {"code": "R_FLARE_DISP", "categories": ["AVIONICI"]}, {"code": "R_FLARE_DISP_HW_CONFIG", "categories": ["AVIONICI"]}, {"code": "R_FLARE_DISP_SW_CONFIG", "categories": ["AVIONICI"]}, {"code": "R_GB_ABNORMAL_OIL_CONS", "categories": ["PRP"]}, {"code": "R_GB_DOG_CLUTCH_BETWEE", "categories": ["PRP"]}, {"code": "R_GB_DOG_CLUTCH_CLOSE", "categories": ["PRP"]}, {"code": "R_GB_DOG_CLUTCH_OPEN", "categories": ["PRP"]}, {"code": "R_GB_DOG_CLUTCH_SWITCH", "categories": ["PRP"]}, {"code": "R_GB_ECD_FAIL", "categories": ["PRP"]}, {"code": "R_GB_LIFE_EXPIRED", "categories": ["PRP"]}, {"code": "R_GB_OILLEV_SENS_ELEC", "categories": ["PRP"]}, {"code": "R_GB_OILLEV_SENS_MECH", "categories": ["PRP"]}, {"code": "R_GB_OIL_CONTAMINATION", "categories": ["PRP"]}, {"code": "R_GB_OIL_FLTR_CLOGGED", "categories": ["PRP"]}, {"code": "R_GB_OIL_FLTR_SWITCH", "categories": ["PRP"]}, {"code": "R_GB_OIL_LOW_LEVEL", "categories": ["PRP"]}, {"code": "R_GB_OIL_LOW_PRESSURE", "categories": ["PRP"]}, {"code": "R_GB_OIL_OVERTEMP", "categories": ["PRP"]}, {"code": "R_GB_OIL_PRESS_SENSOR", "categories": ["PRP"]}, {"code": "R_LOW_PRES_COCK_6QE", "categories": ["PRP"]}, {"code": "R_REAR_DETECTOR_UNIT", "categories": ["AVIONICI"]}, {"code": "R_REAR_DET_UNIT_SW_CON", "categories": ["AVIONICI"]}, {"code": "R_S1_OVRTMP_WRN", "categories": ["PRP"]}, {"code": "R_S1_SENS_FAIL", "categories": ["PRP"]}, {"code": "R_S2_OVRTMP_WRN", "categories": ["PRP"]}, {"code": "R_S3_SENS_FAIL", "categories": ["PRP"]}, {"code": "R_UDWG_EXT_RFV_QW13", "categories": ["PRP"]}, {"code": "R_UDWG_EXT_SOV_18QF", "categories": ["PRP"]}, {"code": "S/W CONFIG ERROR LSPS", "categories": ["AVIONICI"]}, {"code": "S/W CONFIG ERROR REAR HUD", "categories": ["AVIONICI"]}, {"code": "SC", "categories": ["AVIONICI"]}, {"code": "SCAC_1", "categories": ["AVIONICI"]}, {"code": "SCAC_1_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "SCAC_1_SW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "SCAC_PRIMARY", "categories": ["AVIONICI"]}, {"code": "SCAC_PRIMARY HW CONFIG ERROR", "categories": ["AVIONICI"]}, {"code": "SCAC_PRIMARY_HW_CONFIG", "categories": ["AVIONICI"]}, {"code": "SCAC_PRIMARY_SW_CONFIG", "categories": ["AVIONICI"]}, {"code": "SCAC_SECONDARY", "categories": ["AVIONICI"]}, {"code": "SCAC_SECONDARY HW CONFIG ERROR", "categories": ["AVIONICI"]}, {"code": "SCAC_SECONDARY_HW_CONF", "categories": ["AVIONICI"]}, {"code": "SCAC_SECONDARY_SW_CONF", "categories": ["AVIONICI"]}, {"code": "SC_SW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "SINGLE_PT_VALVE_23QF", "categories": ["PRP"]}, {"code": "SNS_AFT_FUS_5B_33QX", "categories": ["PRP"]}, {"code": "SNS_AFT_WNG_LA_40QX", "categories": ["PRP"]}, {"code": "SNS_AFT_WNG_RA_41QX", "categories": ["PRP"]}, {"code": "SNS_FWD_FUS_2B_32QX", "categories": ["PRP"]}, {"code": "SNS_FWD_WNG_LF_35QX", "categories": ["PRP"]}, {"code": "SNS_FWD_WNG_RF_34QX", "categories": ["PRP"]}, {"code": "SNS_FWD_XFER_42QX", "categories": ["PRP"]}, {"code": "SOURCE_RF", "categories": ["AVIONICI"]}, {"code": "SOURCE_RF_HW_CONFIG_ER", "categories": ["AVIONICI"]}, {"code": "SOURCE_RF_SW_CONFIG_ER", "categories": ["AVIONICI"]}, {"code": "SPARE", "categories": ["AVIONICI"]}, {"code": "SPS_AIDA_FAIL_IND", "categories": ["PRP"]}, {"code": "SPS_AIR_PRESS_SENSOR", "categories": ["PRP"]}, {"code": "SPS_APUCU_FAIL_IND", "categories": ["PRP"]}, {"code": "SPS_APU_ABN_ST_TIME_IND", "categories": ["PRP"]}, {"code": "SPS_APU_AIA_FAIL_IND", "categories": ["PRP"]}, {"code": "SPS_APU_FAIL_IND", "categories": ["PRP"]}, {"code": "SPS_APU_FCU_FAIL_IND", "categories": ["PRP"]}, {"code": "SPS_APU_FPSE_FAIL_IND", "categories": ["PRP"]}, {"code": "SPS_APU_FUEL_LO_PRESS_IND", "categories": ["PRP"]}, {"code": "SPS_APU_GAS_OVRTMP_IND", "categories": ["PRP"]}, {"code": "SPS_APU_ITS_FAIL_IND", "categories": ["PRP"]}, {"code": "SPS_APU_LAST_SHTD_IND(FAIL)", "categories": ["PRP"]}, {"code": "SPS_APU_LAST_SHTD_IND(NO_ACL)", "categories": ["PRP"]}, {"code": "SPS_APU_LL_OIL_IND", "categories": ["PRP"]}, {"code": "SPS_APU_OTS_FAIL_IND", "categories": ["PRP"]}, {"code": "SPS_APU_RDM_FAIL_IND", "categories": ["PRP"]}, {"code": "SPS_APU_SM_SYS_FAIL_IND", "categories": ["PRP"]}, {"code": "SPS_NRV_FAIL_IND", "categories": ["PRP"]}, {"code": "SPS_PRESS_SENS_FAIL_IND", "categories": ["AVIONICI"]}, {"code": "SPS_PRSOV_1_MEC_FAIL", "categories": ["PRP"]}, {"code": "SPS_PRSOV_2_MEC_FAIL", "categories": ["AVIONICI", "PRP"]}, {"code": "SPS_PRSOV_COIL_FAIL", "categories": ["AVIONICI"]}, {"code": "SPS_PRSOV_REL_FAIL_IND", "categories": ["AVIONICI"]}, {"code": "SSCU_1", "categories": ["AVIONICI"]}, {"code": "SSCU_10", "categories": ["AVIONICI"]}, {"code": "SSCU_11", "categories": ["AVIONICI"]}, {"code": "SSCU_12", "categories": ["AVIONICI"]}, {"code": "SSCU_13", "categories": ["AVIONICI"]}, {"code": "SSCU_14", "categories": ["AVIONICI"]}, {"code": "SSCU_15", "categories": ["AVIONICI"]}, {"code": "SSCU_16", "categories": ["AVIONICI"]}, {"code": "SSCU_2", "categories": ["AVIONICI"]}, {"code": "SSCU_3", "categories": ["AVIONICI"]}, {"code": "SSCU_4", "categories": ["AVIONICI"]}, {"code": "SSCU_5", "categories": ["AVIONICI"]}, {"code": "SSCU_6", "categories": ["AVIONICI"]}, {"code": "SSCU_7", "categories": ["AVIONICI"]}, {"code": "SSCU_8", "categories": ["AVIONICI"]}, {"code": "SSCU_9", "categories": ["AVIONICI"]}, {"code": "STORMSHADOW_LH_CTR", "categories": ["AVIONICI"]}, {"code": "SW_CONFIG_ERROR_CSG2", "categories": ["AVIONICI"]}, {"code": "SW_CONFIG_ERROR_HUD", "categories": ["AVIONICI"]}, {"code": "SW_CONFIG_ERROR_L_1_IMU", "categories": ["AVIONICI"]}, {"code": "SW_CONFIG_ERROR_L_2_IMU", "categories": ["AVIONICI"]}, {"code": "SW_CONFIG_ERROR_L_3_IMU", "categories": ["AVIONICI"]}, {"code": "SW_CONFIG_ERROR_L_4_IMU", "categories": ["AVIONICI"]}, {"code": "SW_CONFIG_ERROR_MAP", "categories": ["AVIONICI"]}, {"code": "SW_CONFIG_ERROR_REAR_HUD", "categories": ["AVIONICI"]}, {"code": "S_W_CONFIG_ERROR_DAC", "categories": ["AVIONICI"]}, {"code": "S_W_CONFIG_ERROR_ESM_ECM_PROCESSOR", "categories": ["AVIONICI"]}, {"code": "S_W_CONFIG_ERROR_LEFT_CHAFF_DISPENSER", "categories": ["AVIONICI"]}, {"code": "S_W_CONFIG_ERROR_LEFT_FLARE_DISPENSER", "categories": ["AVIONICI"]}, {"code": "S_W_CONFIG_ERROR_LW_PROCESSOR", "categories": ["AVIONICI"]}, {"code": "S_W_CONFIG_ERROR_MW_PROCESSOR", "categories": ["AVIONICI"]}, {"code": "S_W_CONFIG_ERROR_RIGHT_CHAFF_DISPENSER", "categories": ["AVIONICI"]}, {"code": "S_W_CONFIG_ERROR_RIGHT_FLARE_DISPENSER", "categories": ["AVIONICI"]}, {"code": "TACAN", "categories": ["AVIONICI"]}, {"code": "TACAN_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "TAU", "categories": ["AVIONICI"]}, {"code": "TAU_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "TAU_SW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "TPA", "categories": ["AVIONICI"]}, {"code": "TPA_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "TPA_SW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "TRU1_ZONE_27", "categories": ["ELE"]}, {"code": "TRU2_ZONE_27", "categories": ["ELE"]}, {"code": "UDFU_EXT_RFV_QU11", "categories": ["PRP"]}, {"code": "UDFU_EXT_SOV_16QF", "categories": ["PRP"]}, {"code": "V/UHF RADIO 1", "categories": ["AVIONICI"]}, {"code": "V/UHF RADIO 2", "categories": ["AVIONICI"]}, {"code": "VENT_BYPASS_OPENED", "categories": ["PRP"]}, {"code": "VENT_BYPASS_VALVE_3QF", "categories": ["PRP"]}, {"code": "VENT_HI_PRESS", "categories": ["PRP"]}, {"code": "VENT_PACK_OVV", "categories": ["PRP"]}, {"code": "VENT_PRES2_TRANS_37QT", "categories": ["PRP"]}, {"code": "VVR", "categories": ["AVIONICI"]}, {"code": "VVR_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "VVR_SW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "V_UHF_RADIO_1", "categories": ["AVIONICI"]}, {"code": "V_UHF_RADIO_1_HW_CONFI", "categories": ["AVIONICI"]}, {"code": "V_UHF_RADIO_1_SW_CONFI", "categories": ["AVIONICI"]}, {"code": "V_UHF_RADIO_2", "categories": ["AVIONICI"]}, {"code": "V_UHF_RADIO_2_HW_CONFI", "categories": ["AVIONICI"]}, {"code": "V_UHF_RADIO_2_SW_CONFI", "categories": ["AVIONICI"]}, {"code": "WGU", "categories": ["AVIONICI"]}, {"code": "WGU_HW_CONFIG_ERROR", "categories": ["AVIONICI"]}, {"code": "XFER_ISOL_VALVE_4QF", "categories": ["PRP"]}, {"code": "XFER_PMP1_1B_11QT", "categories": ["PRP"]}, {"code": "XFER_PMP1_1B_2QT", "categories": ["PRP"]}, {"code": "XFER_PMP1_LA_5QT", "categories": ["PRP"]}, {"code": "XFER_PMP1_LF_21QT", "categories": ["PRP"]}, {"code": "XFER_PMP1_LUW_QV9", "categories": ["PRP"]}, {"code": "XFER_PMP1_PRES_LF_22QT", "categories": ["PRP"]}, {"code": "XFER_PMP1_PRS_LUW_QV11", "categories": ["PRP"]}, {"code": "XFER_PMP1_PRS_RUW_QW11", "categories": ["PRP"]}, {"code": "XFER_PMP1_PRS_UF_QU9", "categories": ["PRP"]}, {"code": "XFER_PMP1_RF_24QT", "categories": ["PRP"]}, {"code": "XFER_PMP1_RUW_QW9", "categories": ["PRP"]}, {"code": "XFER_PMP1_UF_QU7", "categories": ["PRP"]}, {"code": "XFER_PMP2_1B_11QT", "categories": ["PRP"]}, {"code": "XFER_PMP2_1B_2QT", "categories": ["PRP"]}, {"code": "XFER_PMP2_LA_14QT", "categories": ["PRP"]}, {"code": "XFER_PMP2_LF_27QT", "categories": ["PRP"]}, {"code": "XFER_PMP2_LUW_QV10", "categories": ["PRP"]}, {"code": "XFER_PMP2_PRES_1B_12QT", "categories": ["PRP"]}, {"code": "XFER_PMP2_PRES_LA_15QT", "categories": ["PRP"]}, {"code": "XFER_PMP2_PRES_LF_28QT", "categories": ["PRP"]}, {"code": "XFER_PMP2_PRS_LUW_QV12", "categories": ["PRP"]}, {"code": "XFER_PMP2_PRS_RUW_QW12", "categories": ["PRP"]}, {"code": "XFER_PMP2_PRS_UF_QU10", "categories": ["PRP"]}, {"code": "XFER_PMP2_RA_17QT", "categories": ["PRP"]}, {"code": "XFER_PMP2_RF_30QT", "categories": ["PRP"]}, {"code": "XFER_PMP2_RUW_QW10", "categories": ["PRP"]}, {"code": "XFER_PMP2_UF_QU8", "categories": ["PRP"]}, {"code": "XFER_VALVE_AFT_14QF", "categories": ["PRP"]}, {"code": "XFER_VALVE_FWD_13QF", "categories": ["PRP"]}]
+;
+
+const CATS = {
+  ELE:      { label: "Elettrico",   color: "var(--c-ele)"      },
+  AIRFRAME: { label: "Airframe",    color: "var(--c-airframe)" },
+  AVIONICI: { label: "Avionici",    color: "var(--c-avionici)" },
+  LSCA:     { label: "LSCA",        color: "var(--c-lsca)"     },
+  PRP:      { label: "Propulsione", color: "var(--c-prp)"      },
+};
+
+let activeCategory = null;
+
+// ---------- Levenshtein distance (iterativo, due righe) ----------
+function levenshtein(a, b){
+  if(a === b) return 0;
+  const al = a.length, bl = b.length;
+  if(al === 0) return bl;
+  if(bl === 0) return al;
+  let prev = new Array(bl+1);
+  let curr = new Array(bl+1);
+  for(let j=0;j<=bl;j++) prev[j] = j;
+  for(let i=1;i<=al;i++){
+    curr[0] = i;
+    for(let j=1;j<=bl;j++){
+      const cost = a[i-1] === b[j-1] ? 0 : 1;
+      curr[j] = Math.min(
+        prev[j] + 1,
+        curr[j-1] + 1,
+        prev[j-1] + cost
+      );
+    }
+    [prev, curr] = [curr, prev];
+  }
+  return prev[bl];
+}
+
+function normalize(s){
+  return s.trim().toUpperCase().replace(/\s+/g,'_');
+}
+
+function score(query, record){
+  const code = record.code;
+  if(code === query) return { score: 1000, exact: true, dist: 0 };
+  if(code.startsWith(query)) return { score: 500 - (code.length - query.length), exact: false, dist: 0 };
+  const idx = code.indexOf(query);
+  if(idx >= 0) return { score: 300 - idx, exact: false, dist: 0 };
+  const dist = levenshtein(query, code);
+  const threshold = Math.max(3, Math.floor(query.length * 0.35));
+  if(dist <= threshold) return { score: 100 - dist*10, exact: false, dist };
+  return null;
+}
+
+function badgeChip(catKey, size){
+  const c = CATS[catKey];
+  if(!c) return '';
+  const cls = size === 'mini' ? 'mini-badge' : 'badge';
+  return `<span class="${cls}" style="background:${c.color}22; color:${c.color}; border:1px solid ${c.color}55;">${c.label}</span>`;
+}
+
+function renderChips(){
+  const wrap = document.getElementById('chips');
+  const counts = {};
+  Object.keys(CATS).forEach(k => counts[k] = 0);
+  DATA.forEach(r => r.categories.forEach(c => counts[c]++));
+
+  wrap.innerHTML = Object.keys(CATS).map(key => {
+    const c = CATS[key];
+    const active = activeCategory === key ? 'active' : '';
+    return `<button class="chip ${active}" data-cat="${key}" style="color:${active ? c.color : ''}">
+      <span class="swatch" style="background:${c.color}"></span>${c.label} · ${counts[key]}
+    </button>`;
+  }).join('');
+
+  wrap.querySelectorAll('.chip').forEach(el => {
+    el.addEventListener('click', () => {
+      const cat = el.dataset.cat;
+      activeCategory = (activeCategory === cat) ? null : cat;
+      render();
+    });
+  });
+}
+
+function copyCode(code){
+  navigator.clipboard?.writeText(code).then(() => {
+    const t = document.getElementById('toast');
+    t.textContent = `Copiato: ${code}`;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), 1400);
+  }).catch(()=>{});
+}
+
+function render(){
+  const raw = document.getElementById('searchInput').value;
+  const query = normalize(raw);
+  const resultsEl = document.getElementById('results');
+  const metaEl = document.getElementById('metaLine');
+  document.getElementById('clearBtn').classList.toggle('show', raw.length > 0);
+
+  let pool = DATA;
+  if(activeCategory){
+    pool = pool.filter(r => r.categories.includes(activeCategory));
+  }
+
+  if(query.length === 0){
+    if(activeCategory){
+      metaEl.textContent = `${pool.length} codici in ${CATS[activeCategory].label.toUpperCase()}`;
+      resultsEl.innerHTML = pool.slice(0, 200).map(rowHTML).join('');
+    } else {
+      metaEl.textContent = `${DATA.length} codici · 5 categorie`;
+      resultsEl.innerHTML = `
+        <div class="empty-state">
+          <div class="big">✈︎</div>
+          <div class="h">Pronto per la ricerca</div>
+          <div class="s">Digita un codice arising, anche parziale,<br>oppure scegli una categoria sopra.</div>
+        </div>`;
+    }
+    return;
+  }
+
+  const scored = pool
+    .map(r => ({ r, s: score(query, r) }))
+    .filter(x => x.s !== null)
+    .sort((a,b) => b.s.score - a.s.score || a.s.dist - b.s.dist);
+
+  if(scored.length === 0){
+    metaEl.textContent = `Nessun risultato per "${raw}"`;
+    resultsEl.innerHTML = `
+      <div class="empty-state">
+        <div class="big">—</div>
+        <div class="h">Nessuna corrispondenza</div>
+        <div class="s">Controlla la trascrizione del codice:<br>caratteri simili come 0/O oppure 1/I/L<br>sono le cause più comuni di errore.</div>
+      </div>`;
+    return;
+  }
+
+  const exact = scored.find(x => x.s.exact);
+
+  if(exact){
+    metaEl.textContent = `Corrispondenza esatta`;
+    const rec = exact.r;
+    const primaryColor = CATS[rec.categories[0]].color;
+    let html = `
+      <div class="exact-card" style="border-left-color:${primaryColor}">
+        <div class="exact-tag">CATEGORIA IDENTIFICATA</div>
+        <div class="exact-code mono">${rec.code}</div>
+        <div class="badge-row">${rec.categories.map(c => badgeChip(c)).join('')}</div>
+        ${rec.categories.length > 1 ? `<div class="dual-warning">⚠ Questo codice è condiviso tra più categorie nei file originali: verifica il contesto del guasto per assegnarlo correttamente.</div>` : ''}
+      </div>`;
+
+    const others = scored.filter(x => x !== exact).slice(0, 6);
+    if(others.length){
+      html += `<div class="suggest-label">ALTRI CODICI SIMILI</div>`;
+      html += others.map(x => rowHTML(x.r)).join('');
+    }
+    resultsEl.innerHTML = html;
+  } else {
+    const isFuzzy = scored[0].s.dist > 0;
+    metaEl.textContent = isFuzzy
+      ? `Nessuna corrispondenza esatta — suggerimenti ordinati per somiglianza`
+      : `${scored.length} risultati`;
+    resultsEl.innerHTML = scored.slice(0, 20).map(x => rowHTML(x.r)).join('');
+  }
+
+  resultsEl.querySelectorAll('[data-code]').forEach(el => {
+    el.addEventListener('click', () => copyCode(el.dataset.code));
+  });
+}
+
+function rowHTML(rec){
+  const primaryColor = CATS[rec.categories[0]].color;
+  return `
+    <div class="row" data-code="${rec.code}">
+      <div class="stripe" style="background:${primaryColor}"></div>
+      <div class="code mono">${rec.code}</div>
+      <div class="cats">${rec.categories.map(c => badgeChip(c, 'mini')).join('')}</div>
+    </div>`;
+}
+
+document.getElementById('searchInput').addEventListener('input', render);
+document.getElementById('clearBtn').addEventListener('click', () => {
+  document.getElementById('searchInput').value = '';
+  document.getElementById('searchInput').focus();
+  render();
+});
+
+renderChips();
+render();
+</script>
+</body>
+</html>
